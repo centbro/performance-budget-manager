@@ -546,7 +546,7 @@ export async function listAggregateRecords(projectId: number, userId: number) {
   return db.select().from(aggregateRecords).where(and(eq(aggregateRecords.projectId, projectId), eq(aggregateRecords.userId, userId))).orderBy(desc(aggregateRecords.recordDate), desc(aggregateRecords.id));
 }
 
-export async function addAggregateRecord(userId: number, data: { projectId: number; recordDate: string; count: number; male: number; female: number; extended: number; note: string }) {
+export async function addAggregateRecord(userId: number, data: { projectId: number; recordDate: string; count: number; male: number; female: number; unknown: number; extended: number; note: string }) {
   const db = await getDb();
   if (!db) throw new Error("DB not available");
   await db.insert(aggregateRecords).values({ userId, ...data, recordDate: data.recordDate as unknown as Date });
@@ -560,17 +560,17 @@ export async function deleteAggregateRecord(userId: number, id: number) {
 
 /** 대시보드 집계용: 세부 사업별 합계(선택 월 범위만) */
 async function aggregateTotals(userId: number, subIds: number[], year: number, monthRange: [number, number] | null) {
-  const out: Record<number, { male: number; female: number; extended: number; count: number }> = {};
+  const out: Record<number, { male: number; female: number; unknown: number; extended: number; count: number }> = {};
   const db = await getDb();
   if (!db || subIds.length === 0) return out;
   const conds = [eq(aggregateRecords.userId, userId), inArray(aggregateRecords.projectId, subIds), sql`YEAR(${aggregateRecords.recordDate}) = ${year}`];
   if (monthRange) conds.push(sql`MONTH(${aggregateRecords.recordDate}) BETWEEN ${monthRange[0]} AND ${monthRange[1]}`);
   const rows = await db.select().from(aggregateRecords).where(and(...conds));
   for (const r of rows) {
-    const t = (out[r.projectId] ??= { male: 0, female: 0, extended: 0, count: 0 });
-    t.male += r.male; t.female += r.female; t.count += r.count;
+    const t = (out[r.projectId] ??= { male: 0, female: 0, unknown: 0, extended: 0, count: 0 });
+    t.male += r.male; t.female += r.female; t.unknown += r.unknown; t.count += r.count;
     // 연인원을 비워 두면 (남+여)×횟수가 아니라 입력한 인원 그대로(1회 기준)로 본다
-    t.extended += r.extended > 0 ? r.extended : r.male + r.female;
+    t.extended += r.extended > 0 ? r.extended : r.male + r.female + r.unknown;
   }
   return out;
 }
@@ -613,7 +613,7 @@ export async function getDashboardOverview(userId: number, year: number) {
   const allRecordIds = allRecords.map((r) => r.id);
   const allRps = allRecordIds.length > 0 ? await getRecordParticipants(allRecordIds) : [];
   const agg = await aggregateTotals(userId, subIds, year, null);
-  const noAgg = { male: 0, female: 0, extended: 0, count: 0 };
+  const noAgg = { male: 0, female: 0, unknown: 0, extended: 0, count: 0 };
 
   // 세부 사업별 실적 집계
   const subStats: Record<
@@ -672,7 +672,8 @@ export async function getDashboardOverview(userId: number, year: number) {
         plannedExtended: sub.plannedExtended ?? 0,
         plannedCount: sub.plannedCount ?? 0,
         isAdHoc: sub.isAdHoc,
-        actualPeople: s.uniqueParticipants.size + a.male + a.female,
+        actualPeople: s.uniqueParticipants.size + a.male + a.female + a.unknown,
+        unknownPeople: a.unknown,
         actualExtended: s.extendedPeople + a.extended,
         actualCount: s.totalCount + a.count,
         malePeople: s.malePeople.size + a.male,
@@ -692,11 +693,12 @@ export async function getDashboardOverview(userId: number, year: number) {
 
     let aggMale = 0;
     let aggFemale = 0;
+    let aggUnknown = 0;
     for (const sub of subs) {
       const s = subStats[sub.id];
       if (!s) continue;
       const a = agg[sub.id] ?? noAgg;
-      aggMale += a.male; aggFemale += a.female; subtotalExtended += a.extended; subtotalCount += a.count;
+      aggMale += a.male; aggFemale += a.female; aggUnknown += a.unknown; subtotalExtended += a.extended; subtotalCount += a.count;
       s.uniqueParticipants.forEach((pid) => allUnique.add(pid));
       s.malePeople.forEach((pid) => allMale.add(pid));
       s.femalePeople.forEach((pid) => allFemale.add(pid));
@@ -715,7 +717,8 @@ export async function getDashboardOverview(userId: number, year: number) {
         plannedPeople: subtotalPlannedPeople,
         plannedExtended: subtotalPlannedExtended,
         plannedCount: subtotalPlannedCount,
-        actualPeople: allUnique.size + aggMale + aggFemale,
+        actualPeople: allUnique.size + aggMale + aggFemale + aggUnknown,
+        unknownPeople: aggUnknown,
         actualExtended: subtotalExtended,
         actualCount: subtotalCount,
         malePeople: allMale.size + aggMale,
@@ -1221,7 +1224,7 @@ export async function getDashboardOverviewByQuarter(
   const allRecordIds = allRecords.map((r) => r.id);
   const allRps = allRecordIds.length > 0 ? await getRecordParticipants(allRecordIds) : [];
   const agg = await aggregateTotals(userId, subIds, year, monthRange);
-  const noAgg = { male: 0, female: 0, extended: 0, count: 0 };
+  const noAgg = { male: 0, female: 0, unknown: 0, extended: 0, count: 0 };
 
   const subStats: Record<
     number,
@@ -1276,7 +1279,8 @@ export async function getDashboardOverviewByQuarter(
         plannedExtended: sub.plannedExtended ?? 0,
         plannedCount: sub.plannedCount ?? 0,
         isAdHoc: sub.isAdHoc,
-        actualPeople: s.uniqueParticipants.size + a.male + a.female,
+        actualPeople: s.uniqueParticipants.size + a.male + a.female + a.unknown,
+        unknownPeople: a.unknown,
         actualExtended: s.extendedPeople + a.extended,
         actualCount: s.totalCount + a.count,
         malePeople: s.malePeople.size + a.male,
@@ -1295,11 +1299,12 @@ export async function getDashboardOverviewByQuarter(
 
     let aggMale = 0;
     let aggFemale = 0;
+    let aggUnknown = 0;
     for (const sub of subs) {
       const s = subStats[sub.id];
       if (!s) continue;
       const a = agg[sub.id] ?? noAgg;
-      aggMale += a.male; aggFemale += a.female; subtotalExtended += a.extended; subtotalCount += a.count;
+      aggMale += a.male; aggFemale += a.female; aggUnknown += a.unknown; subtotalExtended += a.extended; subtotalCount += a.count;
       s.uniqueParticipants.forEach((pid) => allUnique.add(pid));
       s.malePeople.forEach((pid) => allMale.add(pid));
       s.femalePeople.forEach((pid) => allFemale.add(pid));
@@ -1318,7 +1323,8 @@ export async function getDashboardOverviewByQuarter(
         plannedPeople: subtotalPlannedPeople,
         plannedExtended: subtotalPlannedExtended,
         plannedCount: subtotalPlannedCount,
-        actualPeople: allUnique.size + aggMale + aggFemale,
+        actualPeople: allUnique.size + aggMale + aggFemale + aggUnknown,
+        unknownPeople: aggUnknown,
         actualExtended: subtotalExtended,
         actualCount: subtotalCount,
         malePeople: allMale.size + aggMale,

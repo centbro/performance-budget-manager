@@ -596,9 +596,10 @@ const performanceRouter = router({
         count: z.number().int().min(1).max(1000),
         male: z.number().int().min(0).max(100000),
         female: z.number().int().min(0).max(100000),
+        unknown: z.number().int().min(0).max(100000).default(0),
         extended: z.number().int().min(0).max(1000000),
         note: z.string().trim().max(300).default(""),
-      }).refine((v) => v.male + v.female > 0, { message: "남·여 인원을 입력해 주세요." }))
+      }).refine((v) => v.male + v.female + v.unknown > 0, { message: "인원을 입력해 주세요." }))
       .mutation(async ({ ctx, input }) => {
         const project = await getProjectById(input.projectId, ctx.user.id);
         if (!project || project.parentId === null) throw new TRPCError({ code: "NOT_FOUND", message: "세부 사업을 찾을 수 없습니다." });

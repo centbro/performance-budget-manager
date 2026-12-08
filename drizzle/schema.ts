@@ -180,6 +180,7 @@ export const aggregateRecords = mysqlTable("aggregate_records", {
   count: int("count").notNull().default(1), // 횟수
   male: int("male").notNull().default(0),
   female: int("female").notNull().default(0),
+  unknown: int("unknown").notNull().default(0), // 성별을 구분하지 못한 인원
   extended: int("extended").notNull().default(0), // 연인원
   note: varchar("note", { length: 300 }).notNull().default(""),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

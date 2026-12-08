@@ -41,11 +41,12 @@ function PlannedCell({ value, isAdHoc = false, bold = false, bg = "" }: { value:
 }
 
 /** 실적값 셀 */
-function ActualCell({ value, planned, isAdHoc = false, bold = false, bg = "" }: { value: number; planned: number; isAdHoc?: boolean; bold?: boolean; bg?: string }) {
+function ActualCell({ value, planned, isAdHoc = false, bold = false, bg = "", note }: { value: number; planned: number; isAdHoc?: boolean; bold?: boolean; bg?: string; note?: string }) {
   const isOver = !isAdHoc && planned > 0 && value > planned;
   return (
     <td className={`border border-slate-200 px-2 py-1.5 text-center text-sm ${bold ? "font-bold" : ""} ${isOver ? "text-rose-600 font-bold" : "text-slate-700"} ${bg}`}>
       {value > 0 ? value.toLocaleString() : <span className="text-slate-300">0</span>}
+      {note && <div className="text-[10px] font-normal text-slate-400 leading-tight">{note}</div>}
     </td>
   );
 }
@@ -331,7 +332,7 @@ export default function Dashboard() {
                           <PlannedCell value={sub.plannedExtended} bg="bg-blue-50/20" />
                           <PlannedCell value={sub.plannedCount} isAdHoc={sub.isAdHoc} bg="bg-blue-50/20" />
                           {/* 실적 */}
-                          <ActualCell value={sub.actualPeople} planned={sub.plannedPeople} bg="bg-rose-50/20" />
+                          <ActualCell value={sub.actualPeople} planned={sub.plannedPeople} bg="bg-rose-50/20" note={sub.unknownPeople > 0 ? `성별 미구분 ${sub.unknownPeople}` : undefined} />
                           <ActualCell value={sub.actualExtended} planned={sub.plannedExtended} bg="bg-rose-50/20" />
                           <ActualCell value={sub.actualCount} planned={sub.isAdHoc ? 0 : sub.plannedCount} isAdHoc={sub.isAdHoc} bg="bg-rose-50/20" />
                           <ActualCell value={sub.malePeople} planned={0} bg="bg-rose-50/20" />
@@ -359,7 +360,7 @@ export default function Dashboard() {
                             <PlannedCell value={parent.subtotal.plannedPeople} bold bg="bg-blue-50/30" />
                             <PlannedCell value={parent.subtotal.plannedExtended} bold bg="bg-blue-50/30" />
                             <PlannedCell value={parent.subtotal.plannedCount} bold bg="bg-blue-50/30" />
-                            <ActualCell value={parent.subtotal.actualPeople} planned={parent.subtotal.plannedPeople} bold bg="bg-rose-50/30" />
+                            <ActualCell value={parent.subtotal.actualPeople} planned={parent.subtotal.plannedPeople} bold bg="bg-rose-50/30" note={parent.subtotal.unknownPeople > 0 ? `성별 미구분 ${parent.subtotal.unknownPeople}` : undefined} />
                             <ActualCell value={parent.subtotal.actualExtended} planned={parent.subtotal.plannedExtended} bold bg="bg-rose-50/30" />
                             <ActualCell value={parent.subtotal.actualCount} planned={parent.subtotal.plannedCount} bold bg="bg-rose-50/30" />
                             <ActualCell value={parent.subtotal.malePeople} planned={0} bold bg="bg-rose-50/30" />
