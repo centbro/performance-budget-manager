@@ -256,6 +256,21 @@ CREATE TABLE IF NOT EXISTS \`budget_lines\` (
   KEY \`budget_lines_budgetId_idx\` (\`budgetId\`)
 );
 
+CREATE TABLE IF NOT EXISTS \`aggregate_records\` (
+  \`id\` int AUTO_INCREMENT NOT NULL,
+  \`projectId\` int NOT NULL,
+  \`userId\` int NOT NULL,
+  \`recordDate\` date NOT NULL,
+  \`count\` int NOT NULL DEFAULT 1,
+  \`male\` int NOT NULL DEFAULT 0,
+  \`female\` int NOT NULL DEFAULT 0,
+  \`extended\` int NOT NULL DEFAULT 0,
+  \`note\` varchar(300) NOT NULL DEFAULT '',
+  \`createdAt\` timestamp NOT NULL DEFAULT (now()),
+  PRIMARY KEY (\`id\`),
+  KEY \`aggregate_records_projectId_idx\` (\`projectId\`)
+);
+
 CREATE TABLE IF NOT EXISTS \`todos\` (
   \`id\` int AUTO_INCREMENT NOT NULL,
   \`userId\` int NOT NULL,

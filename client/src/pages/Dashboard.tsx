@@ -1,10 +1,11 @@
 import QuickStart from "@/components/QuickStart";
+import AggregateRecordDialog from "@/components/AggregateRecordDialog";
 import { Fragment, useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Link, useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, ExternalLink, Plus, BookOpen, Wallet, CalendarDays } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Plus, PencilLine, BookOpen, Wallet, CalendarDays } from "lucide-react";
 
 const currentYear = new Date().getFullYear();
 
@@ -60,6 +61,7 @@ const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => index + 1);
 
 export default function Dashboard() {
   const [year, setYear] = useState(currentYear);
+  const [aggSub, setAggSub] = useState<{ id: number; name: string } | null>(null);
   const [quarter, setQuarter] = useState<number | undefined>(undefined); // undefined = 연간 전체
   const [isCustomPeriod, setIsCustomPeriod] = useState(false);
   const [customStartMonth, setCustomStartMonth] = useState(1);
@@ -96,6 +98,7 @@ export default function Dashboard() {
   return (
     <div className="p-4 sm:p-6 space-y-5">
       <QuickStart />
+      <AggregateRecordDialog sub={aggSub} onClose={() => setAggSub(null)} />
       {/* 헤더 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -184,7 +187,7 @@ export default function Dashboard() {
           <div>
             <h2 className="text-sm font-semibold text-slate-700">사업별 실적 종합현황</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {periodLabel} · 실인원은 선택 기간 내 누적 고유 참여자 기준
+              {periodLabel} · 실인원은 선택 기간 내 누적 고유 참여자 기준 · 연필 아이콘은 명단 없이 숫자만 입력
             </p>
           </div>
           {/* 기간 필터 탭 */}
@@ -339,9 +342,14 @@ export default function Dashboard() {
                           </td>
                           {/* 이동 */}
                           <td className="border border-slate-200 px-2 py-1.5 text-center">
-                            <Link href={`/performance/${sub.id}`}>
-                              <ExternalLink className="w-3.5 h-3.5 text-slate-400 hover:text-indigo-500 transition-colors mx-auto" />
-                            </Link>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button type="button" title="명단 없이 숫자로 실적 입력" onClick={() => setAggSub({ id: sub.id, name: sub.name })}>
+                                <PencilLine className="w-3.5 h-3.5 text-slate-400 hover:text-indigo-500 transition-colors" />
+                              </button>
+                              <Link href={`/performance/${sub.id}`}>
+                                <ExternalLink className="w-3.5 h-3.5 text-slate-400 hover:text-indigo-500 transition-colors" />
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                         {/* 마지막 세부 사업 다음에 소계 행 삽입 */}

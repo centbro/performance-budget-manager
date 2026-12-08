@@ -121,6 +121,9 @@ import {
   createSchedule,
   updateSchedule,
   deleteSchedule,
+  listAggregateRecords,
+  addAggregateRecord,
+  deleteAggregateRecord,
 } from "./db";
 import { storagePut, storageGetSignedUrl } from "./storage";
 import { invokeLLM, llmFailureMessage } from "./_core/llm";
@@ -581,6 +584,32 @@ const attendanceRouter = router({
 // ─── Performance Router (세부 사업에 귀속) ────────────────────────────────────
 
 const performanceRouter = router({
+  /** 명단 없이 숫자만 입력한 실적(사업보고회 등) */
+  aggregate: router({
+    list: protectedProcedure
+      .input(z.object({ projectId: z.number() }))
+      .query(({ ctx, input }) => listAggregateRecords(input.projectId, ctx.user.id)),
+    add: protectedProcedure
+      .input(z.object({
+        projectId: z.number(),
+        recordDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        count: z.number().int().min(1).max(1000),
+        male: z.number().int().min(0).max(100000),
+        female: z.number().int().min(0).max(100000),
+        extended: z.number().int().min(0).max(1000000),
+        note: z.string().trim().max(300).default(""),
+      }).refine((v) => v.male + v.female > 0, { message: "남·여 인원을 입력해 주세요." }))
+      .mutation(async ({ ctx, input }) => {
+        const project = await getProjectById(input.projectId, ctx.user.id);
+        if (!project || project.parentId === null) throw new TRPCError({ code: "NOT_FOUND", message: "세부 사업을 찾을 수 없습니다." });
+        await addAggregateRecord(ctx.user.id, input);
+        return { ok: true };
+      }),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => { await deleteAggregateRecord(ctx.user.id, input.id); return { ok: true }; }),
+  }),
+
   /** 세부 사업 ID로 실적 기록 조회 */
   list: protectedProcedure
     .input(z.object({ projectId: z.number() }))

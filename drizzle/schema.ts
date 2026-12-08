@@ -171,6 +171,21 @@ export const budgetLines = mysqlTable("budget_lines", {
 });
 export type BudgetLine = typeof budgetLines.$inferSelect;
 
+// 명단 없이 숫자만 입력하는 실적(사업보고회처럼 정확한 이름이 필요 없는 사업)
+export const aggregateRecords = mysqlTable("aggregate_records", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(), // 세부 사업
+  userId: int("userId").notNull(),
+  recordDate: date("recordDate").notNull(),
+  count: int("count").notNull().default(1), // 횟수
+  male: int("male").notNull().default(0),
+  female: int("female").notNull().default(0),
+  extended: int("extended").notNull().default(0), // 연인원
+  note: varchar("note", { length: 300 }).notNull().default(""),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type AggregateRecord = typeof aggregateRecords.$inferSelect;
+
 // 내 할 일(To-do): 체크하며 진행률을 본다
 export const todos = mysqlTable("todos", {
   id: int("id").autoincrement().primaryKey(),
