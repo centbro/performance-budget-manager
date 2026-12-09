@@ -32,7 +32,6 @@ import {
   TrendingUp,
   Users,
   Wallet,
-  ClipboardList,
   FolderOpen,
   ShieldCheck,
   Calculator,
@@ -41,7 +40,6 @@ import {
   ListChecks,
   FileText,
   Library,
-  ClipboardPen,
   MessageSquareText,
   ClipboardCheck,
   CalendarClock,
@@ -78,14 +76,6 @@ const MENU_GROUPS: { label: string | null; items: MenuItem[] }[] = [
       { to: "/lecturer-fee", label: "강사비 계산기", icon: Calculator },
     ],
   },
-  {
-    label: "글쓰기·문서 (AI)",
-    items: [
-      { to: "/business-plans", label: "사업계획서", icon: FileText },
-      { to: "/grant-review", label: "공모사업 점수 평가", icon: ClipboardList },
-    ],
-  },
-  { label: "사례·기록", items: [{ to: "/case-records", label: "사례 기록", icon: ClipboardPen }] },
   {
     label: "자료실",
     items: [

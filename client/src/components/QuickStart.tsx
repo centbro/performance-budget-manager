@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { BookOpen, FileText, ClipboardCheck, ClipboardPen, X, Sparkles } from "lucide-react";
+import { BookOpen, X, Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAuthContext } from "@/App";
@@ -8,9 +8,6 @@ import { useAuthContext } from "@/App";
 const TONES = ["bg-teal-50 text-teal-600", "bg-amber-50 text-amber-600", "bg-sky-50 text-sky-600", "bg-rose-50 text-rose-500", "bg-violet-50 text-violet-600", "bg-emerald-50 text-emerald-600"];
 
 const ACTIONS = [
-  { to: "/business-plans", icon: FileText, title: "사업계획서 쓰기", desc: "기존 공동모금회 사업을 참고해 초안 작성" },
-  { to: "/grant-review", icon: ClipboardCheck, title: "공모사업 점수 평가", desc: "모집요강 기준으로 채점·보완점" },
-  { to: "/case-records", icon: ClipboardPen, title: "사례 기록하기", desc: "메모만 적으면 양식에 자동 정리" },
   { to: "/projects", icon: BookOpen, title: "실적·예산 관리", desc: "참여자, 실적, 예산, 일정" },
 ] as const;
 
