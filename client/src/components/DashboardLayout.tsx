@@ -37,6 +37,7 @@ import {
   Calculator,
   CalendarDays,
   CalendarRange,
+  ClipboardList,
   ListChecks,
   FileText,
   Library,
