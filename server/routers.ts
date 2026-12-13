@@ -509,7 +509,7 @@ const leaveRouter = router({
         days: z.number().positive().max(366),
         reason: z.string().trim().max(200).default(""),
         expireDate: dateSchema.nullable().default(null),
-      })).min(1).max(60),
+      })).min(1).max(500),
     }))
     .mutation(async ({ ctx, input }) => {
       if (!(await getLeaveEmployee(ctx.user.id, input.employeeId))) throw new TRPCError({ code: "NOT_FOUND", message: "직원을 찾을 수 없습니다." });

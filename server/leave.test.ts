@@ -62,3 +62,31 @@ describe("장기근속·기타휴가", () => {
     expect(s.other.used).toBe(1);
   });
 });
+
+import { parseLeaveGrid } from "../shared/leaveImport";
+describe("표 붙여넣기", () => {
+  const row = (label: string, cells: Record<number, string>, total: string, month = "") => {
+    const a = Array.from({ length: 31 }, (_, i) => cells[i + 1] ?? "");
+    return `${month}\t${label}\t${a.join("\t")}\t${total}`;
+  };
+  it("일자 칸·합계·사유를 읽는다", () => {
+    const text = [
+      row("연차", { 4: "1.000", 8: "0.250" }, "1.250", "1월"),
+      row("대체보상발생", { 15: "1.0" }, "1.0", "8월"),
+      row("병가", { 28: "1.000" }, "1.000"),
+      "대체휴무\t08.15 광복절 대체휴무발생",
+      "배우자출산휴가\t11.08~11.13(5일)",
+    ].join("\n");
+    const r = parseLeaveGrid(text, 2026, "annual");
+    expect(r.warnings).toEqual([]);
+    expect(r.rows.map((x) => [x.category, x.recordDate, x.days])).toEqual([
+      ["annual", "2026-01-04", 1], ["annual", "2026-01-08", 0.25],
+      ["replace", "2026-08-15", 1], ["other", "2026-08-28", 1], ["other", "2026-11-08", 5],
+    ]);
+    expect(r.rows[2].reason).toBe("광복절 대체휴무");
+  });
+  it("합계가 어긋나면 경고", () => {
+    const r = parseLeaveGrid(row("연차", { 4: "1" }, "2", "1월"), 2026, "annual");
+    expect(r.warnings.length).toBe(1);
+  });
+});

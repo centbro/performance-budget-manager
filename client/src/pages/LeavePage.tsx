@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { parseLeaveGrid } from "@shared/leaveImport";
+import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_WORK_DAYS } from "@shared/workDays";
 import { holidayName, workingSegments, hasHolidayData } from "@shared/holidays";
 import {
@@ -188,6 +190,50 @@ function OccurDialog({ open, emp, onClose }: { open: boolean; emp: Emp; onClose:
   );
 }
 
+function ImportDialog({ emp, mainCat, existing, onClose }: { emp: Emp; mainCat: LeaveCategory; existing: LeaveRecordLike[]; onClose: () => void }) {
+  const utils = trpc.useUtils();
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [text, setText] = useState("");
+  const parsed = useMemo(() => (text.trim() ? parseLeaveGrid(text, Number(year) || new Date().getFullYear(), mainCat === "annual" ? "annual" : "monthly") : null), [text, year, mainCat]);
+  const fresh = useMemo(() => {
+    if (!parsed) return [];
+    const have = new Set(existing.filter((r) => r.employeeId === emp.id).map((r) => `${r.kind}|${r.category}|${r.recordDate}|${r.days}`));
+    return parsed.rows.filter((r) => !have.has(`${r.kind}|${r.category}|${r.recordDate}|${r.days}`));
+  }, [parsed, existing, emp.id]);
+  const mut = trpc.leave.addRecords.useMutation({
+    onSuccess: () => { utils.leave.overview.invalidate(); toast.success(`${fresh.length}건을 넣었습니다.`); onClose(); },
+    onError: () => toast.error("저장하지 못했습니다."),
+  });
+  const cnt = (f: (r: { kind: string; category: string }) => boolean) => fresh.filter(f).length;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{emp.name} · 표 붙여넣기로 한 번에 입력</DialogTitle>
+          <DialogDescription>엑셀의 월별 일자 표(연차·대체보상발생·대체보상사용·장기근속·기타·병가 줄)를 복사해 붙여넣으세요. 이미 들어 있는 같은 기록은 건너뜁니다.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2"><Label className="shrink-0">연도</Label><Input className="w-24" value={year} onChange={(e) => setYear(e.target.value)} /></div>
+          <Textarea rows={10} className="font-mono text-xs" value={text} placeholder="여기에 표를 붙여넣기 (Ctrl+V)" onChange={(e) => setText(e.target.value)} />
+          {parsed && (
+            <div className="rounded-md bg-muted px-3 py-2 text-sm space-y-1">
+              <p>넣을 기록 <b>{fresh.length}건</b>{parsed.rows.length !== fresh.length && ` (이미 있는 ${parsed.rows.length - fresh.length}건 제외)`}</p>
+              <p className="text-xs text-muted-foreground">
+                연차 사용 {cnt((r) => r.kind === "use" && (r.category === "annual" || r.category === "monthly"))} · 대체·보상 발생 {cnt((r) => r.kind === "occur")} · 대체·보상 사용 {cnt((r) => r.kind === "use" && r.category === "replace")} · 장기근속 {cnt((r) => r.category === "longterm")} · 기타·병가 {cnt((r) => r.category === "other")}
+              </p>
+              {parsed.warnings.map((w, i) => <p key={i} className="text-xs text-red-600">{w}</p>)}
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>취소</Button>
+          <Button disabled={!fresh.length || mut.isPending} onClick={() => mut.mutate({ employeeId: emp.id, rows: fresh })}>넣기</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Stat({ title, s, hint }: { title: string; s: CategorySummary; hint?: string }) {
   return (
     <Card>
@@ -210,6 +256,7 @@ export default function LeavePage() {
   const [empDlg, setEmpDlg] = useState<{ open: boolean; emp: Emp | null }>({ open: false, emp: null });
   const [useDlg, setUseDlg] = useState(false);
   const [occurDlg, setOccurDlg] = useState(false);
+  const [importDlg, setImportDlg] = useState(false);
   const today = todayStr();
 
   const sel_ = employees.find((e) => e.id === selId) ?? employees[0] ?? null;
@@ -295,6 +342,7 @@ export default function LeavePage() {
                 <div className="flex gap-1.5">
                   <Button size="sm" onClick={() => setUseDlg(true)}><Plus className="w-3.5 h-3.5 mr-1" />휴가 사용</Button>
                   <Button size="sm" variant="outline" onClick={() => setOccurDlg(true)}>휴가 발생 등록</Button>
+                  <Button size="sm" variant="outline" onClick={() => setImportDlg(true)}>표 붙여넣기</Button>
                   <Button size="icon" variant="ghost" className="h-8 w-8" title="직원 정보 수정" onClick={() => setEmpDlg({ open: true, emp: sel_ })}><Pencil className="w-3.5 h-3.5" /></Button>
                   <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" title="직원 삭제"
                     onClick={() => { if (window.confirm(`${sel_.name} 직원과 모든 휴가 기록을 삭제할까요? 되돌릴 수 없습니다.`)) delEmp.mutate({ id: sel_.id }); }}><Trash2 className="w-3.5 h-3.5" /></Button>
@@ -368,6 +416,7 @@ export default function LeavePage() {
 
       {empDlg.open && <EmployeeDialog open emp={empDlg.emp} onClose={() => setEmpDlg({ open: false, emp: null })} />}
       {useDlg && sel_ && <UseDialog open emp={sel_} mainCat={mainCat} onClose={() => setUseDlg(false)} />}
+      {importDlg && sel_ && <ImportDialog emp={sel_} mainCat={mainCat} existing={records} onClose={() => setImportDlg(false)} />}
       {occurDlg && sel_ && <OccurDialog open emp={sel_} onClose={() => setOccurDlg(false)} />}
     </div>
   );
