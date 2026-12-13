@@ -178,7 +178,19 @@ function OccurDialog({ open, emp, onClose }: { open: boolean; emp: Emp; onClose:
             <div><Label>발생일</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
             <div><Label>일수</Label><Input type="number" step="0.5" min="0.5" value={days} onChange={(e) => setDays(e.target.value)} /></div>
           </div>
-          <div><Label>만료일 (선택)</Label><Input type="date" value={expire} onChange={(e) => setExpire(e.target.value)} /></div>
+          <div>
+            <Label>만료일 (선택)</Label>
+            <div className="flex gap-2">
+              <Input type="date" value={expire} onChange={(e) => setExpire(e.target.value)} />
+              {category === "longterm" && date && (
+                <Button type="button" variant="outline" className="shrink-0" onClick={() => {
+                  const d = new Date(Number(date.slice(0, 4)) + 5, Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)) - 1);
+                  setExpire(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+                }}>5년 이내</Button>
+              )}
+            </div>
+            {category === "longterm" && <p className="text-xs text-muted-foreground mt-1">'5년 이내'를 누르면 발생일로부터 5년째 되는 날의 전날이 만료일로 들어갑니다.</p>}
+          </div>
           <div><Label>사유 (선택)</Label><Input value={reason} maxLength={150} placeholder="예: 토요일 행사 근무" onChange={(e) => setReason(e.target.value)} /></div>
         </div>
         <DialogFooter>
