@@ -284,6 +284,33 @@ CREATE TABLE IF NOT EXISTS \`todos\` (
   KEY \`todos_userId_idx\` (\`userId\`)
 );
 
+CREATE TABLE IF NOT EXISTS \`leave_employees\` (
+  \`id\` int AUTO_INCREMENT NOT NULL,
+  \`userId\` int NOT NULL,
+  \`name\` varchar(60) NOT NULL,
+  \`joinDate\` varchar(10) NOT NULL,
+  \`contractEnd\` varchar(10) NULL,
+  \`leaveType\` varchar(20) NOT NULL DEFAULT 'annual',
+  \`createdAt\` timestamp NOT NULL DEFAULT (now()),
+  PRIMARY KEY (\`id\`),
+  KEY \`leave_employees_userId_idx\` (\`userId\`)
+);
+
+CREATE TABLE IF NOT EXISTS \`leave_records\` (
+  \`id\` int AUTO_INCREMENT NOT NULL,
+  \`employeeId\` int NOT NULL,
+  \`userId\` int NOT NULL,
+  \`kind\` varchar(8) NOT NULL,
+  \`category\` varchar(12) NOT NULL,
+  \`recordDate\` varchar(10) NOT NULL,
+  \`days\` decimal(6,2) NOT NULL,
+  \`reason\` varchar(200) NOT NULL DEFAULT '',
+  \`expireDate\` varchar(10) NULL,
+  \`createdAt\` timestamp NOT NULL DEFAULT (now()),
+  PRIMARY KEY (\`id\`),
+  KEY \`leave_records_employeeId_idx\` (\`employeeId\`)
+);
+
 CREATE TABLE IF NOT EXISTS \`acct_items\` (
   \`id\` int AUTO_INCREMENT NOT NULL,
   \`budgetId\` int NOT NULL,

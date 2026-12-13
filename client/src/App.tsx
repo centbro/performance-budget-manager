@@ -26,6 +26,7 @@ import ResultReportPage from "./pages/ResultReportPage";
 import BusinessPlanDetailPage from "./pages/BusinessPlanDetailPage";
 import SchedulePage from "./pages/SchedulePage";
 import TodoPage from "./pages/TodoPage";
+import LeavePage from "./pages/LeavePage";
 import GlobalSchedulePage from "./pages/GlobalSchedulePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -336,6 +337,13 @@ function AppRouter() {
         <AuthGuard>
           <DashboardLayout>
             <TodoPage />
+          </DashboardLayout>
+        </AuthGuard>
+      </Route>
+      <Route path="/leave">
+        <AuthGuard>
+          <DashboardLayout>
+            <LeavePage />
           </DashboardLayout>
         </AuthGuard>
       </Route>

@@ -498,3 +498,29 @@ export const acctExpenses = mysqlTable("acct_expenses", {
   description: varchar("description", { length: 300 }).notNull().default(""),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
+
+// 연차 관리: 직원(월차/연차 유형·입사일)과 휴가 기록(사용/발생)
+export const leaveEmployees = mysqlTable("leave_employees", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  name: varchar("name", { length: 60 }).notNull(),
+  joinDate: varchar("joinDate", { length: 10 }).notNull(),
+  contractEnd: varchar("contractEnd", { length: 10 }),
+  leaveType: varchar("leaveType", { length: 20 }).notNull().default("annual"), // monthly | monthly-part | monthly-part32 | annual
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type LeaveEmployee = typeof leaveEmployees.$inferSelect;
+
+export const leaveRecords = mysqlTable("leave_records", {
+  id: int("id").autoincrement().primaryKey(),
+  employeeId: int("employeeId").notNull(),
+  userId: int("userId").notNull(),
+  kind: varchar("kind", { length: 8 }).notNull(), // use | occur
+  category: varchar("category", { length: 12 }).notNull(), // monthly | annual | replace | comp
+  recordDate: varchar("recordDate", { length: 10 }).notNull(),
+  days: decimal("days", { precision: 6, scale: 2 }).notNull(),
+  reason: varchar("reason", { length: 200 }).notNull().default(""),
+  expireDate: varchar("expireDate", { length: 10 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+export type LeaveRecord = typeof leaveRecords.$inferSelect;

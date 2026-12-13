@@ -46,6 +46,7 @@ import { aiProcedure, AI_FEATURES } from "./aiGate";
 import { buildIdeaEvalPrompt, parseIdeaEval } from "./ideaEval";
 import { kstDateString } from "../shared/access";
 import { addTodo, deleteDoneTodos, deleteTodo, listTodos, updateTodo } from "./todoDb";
+import { addLeaveEmployee, addLeaveRecords, deleteLeaveEmployee, deleteLeaveRecord, getLeaveEmployee, listLeaveEmployees, listLeaveRecords, updateLeaveEmployee } from "./leaveDb";
 import { addToClass, classMembersOf, deleteClass, findOrCreateClass, getClass, getRecords, listClasses, participantClassMap, renameClass, saveMarks, setClassMembers, setParticipantClasses } from "./attendanceDb";
 import { ATTENDANCE_STATUSES, isDateStr, monthRange, summarize, type AttendanceStatus } from "../shared/attendance";
 import { getMonthlyCounts, getUsageSummary } from "./aiUsageDb";
@@ -475,6 +476,49 @@ const todosRouter = router({
     .mutation(async ({ ctx, input }) => { const { id, ...rest } = input; await updateTodo(ctx.user.id, id, rest); return { ok: true }; }),
   delete: protectedProcedure.input(z.object({ id: z.number() })).mutation(async ({ ctx, input }) => { await deleteTodo(ctx.user.id, input.id); return { ok: true }; }),
   clearDone: protectedProcedure.mutation(async ({ ctx }) => { await deleteDoneTodos(ctx.user.id); return { ok: true }; }),
+});
+
+const leaveTypeSchema = z.enum(["monthly", "monthly-part", "monthly-part32", "annual"]);
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const leaveRouter = router({
+  overview: protectedProcedure.query(async ({ ctx }) => ({
+    employees: await listLeaveEmployees(ctx.user.id),
+    records: await listLeaveRecords(ctx.user.id),
+  })),
+  addEmployee: protectedProcedure
+    .input(z.object({ name: z.string().trim().min(1).max(60), joinDate: dateSchema, contractEnd: dateSchema.nullable().default(null), leaveType: leaveTypeSchema }))
+    .mutation(async ({ ctx, input }) => ({ id: await addLeaveEmployee(ctx.user.id, input) })),
+  updateEmployee: protectedProcedure
+    .input(z.object({ id: z.number(), name: z.string().trim().min(1).max(60).optional(), joinDate: dateSchema.optional(), contractEnd: dateSchema.nullable().optional(), leaveType: leaveTypeSchema.optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const { id, ...rest } = input;
+      if (!(await getLeaveEmployee(ctx.user.id, id))) throw new TRPCError({ code: "NOT_FOUND", message: "직원을 찾을 수 없습니다." });
+      await updateLeaveEmployee(ctx.user.id, id, rest);
+      return { ok: true };
+    }),
+  deleteEmployee: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ ctx, input }) => { await deleteLeaveEmployee(ctx.user.id, input.id); return { ok: true }; }),
+  addRecords: protectedProcedure
+    .input(z.object({
+      employeeId: z.number(),
+      rows: z.array(z.object({
+        kind: z.enum(["use", "occur"]),
+        category: z.enum(["monthly", "annual", "replace", "comp"]),
+        recordDate: dateSchema,
+        days: z.number().positive().max(366),
+        reason: z.string().trim().max(200).default(""),
+        expireDate: dateSchema.nullable().default(null),
+      })).min(1).max(60),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      if (!(await getLeaveEmployee(ctx.user.id, input.employeeId))) throw new TRPCError({ code: "NOT_FOUND", message: "직원을 찾을 수 없습니다." });
+      await addLeaveRecords(ctx.user.id, input.employeeId, input.rows);
+      return { ok: true };
+    }),
+  deleteRecord: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ ctx, input }) => { await deleteLeaveRecord(ctx.user.id, input.id); return { ok: true }; }),
 });
 
 const attendanceRouter = router({
@@ -2547,6 +2591,7 @@ export const appRouter = router({
   pcAgent: pcAgentRouter,
   attendance: attendanceRouter,
   todos: todosRouter,
+  leave: leaveRouter,
   performance: performanceRouter,
   budget: budgetRouter,
   acct: acctRouter,
