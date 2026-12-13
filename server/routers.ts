@@ -504,7 +504,7 @@ const leaveRouter = router({
       employeeId: z.number(),
       rows: z.array(z.object({
         kind: z.enum(["use", "occur"]),
-        category: z.enum(["monthly", "annual", "replace", "comp"]),
+        category: z.enum(["monthly", "annual", "replace", "comp", "longterm", "other"]),
         recordDate: dateSchema,
         days: z.number().positive().max(366),
         reason: z.string().trim().max(200).default(""),

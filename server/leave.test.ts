@@ -46,3 +46,19 @@ describe("잔여 계산", () => {
     expect(s.replace.expired).toBe(1.5);
   });
 });
+
+describe("장기근속·기타휴가", () => {
+  it("대체와 보상은 합산, 장기근속·기타는 따로", () => {
+    const emp = { joinDate: "2010-01-01", contractEnd: null, leaveType: "annual" as const };
+    const s = summarizeLeave(emp, [
+      { id: 1, kind: "occur", category: "replace", recordDate: "2026-03-01", days: 1 },
+      { id: 2, kind: "occur", category: "comp", recordDate: "2026-03-02", days: 1 },
+      { id: 3, kind: "occur", category: "longterm", recordDate: "2026-01-01", days: 5 },
+      { id: 4, kind: "use", category: "longterm", recordDate: "2026-02-01", days: 2 },
+      { id: 5, kind: "use", category: "other", recordDate: "2026-02-01", days: 1, reason: "경조사" },
+    ], "2026-12-13");
+    expect(s.replace.remain).toBe(2);
+    expect(s.longterm.remain).toBe(3);
+    expect(s.other.used).toBe(1);
+  });
+});

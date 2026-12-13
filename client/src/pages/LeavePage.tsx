@@ -111,8 +111,9 @@ function UseDialog({ open, emp, mainCat, onClose }: { open: boolean; emp: Emp; m
             <Label>어떤 휴가에서 차감할까요</Label>
             <select className={sel} value={category} onChange={(e) => setCategory(e.target.value as LeaveCategory)}>
               <option value={mainCat}>{CATEGORY_LABEL[mainCat]}</option>
-              <option value="replace">대체휴무</option>
-              <option value="comp">보상휴가</option>
+              <option value="replace">대체 및 보상휴가</option>
+              <option value="longterm">장기근속휴가</option>
+              <option value="other">기타휴가</option>
             </select>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} />반차(0.5일)</label>
@@ -159,15 +160,16 @@ function OccurDialog({ open, emp, onClose }: { open: boolean; emp: Emp; onClose:
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{emp.name} · 대체휴무·보상휴가 발생</DialogTitle>
-          <DialogDescription>휴일 근무 등으로 생긴 휴가를 기록합니다. 만료일을 넣으면 지난 뒤 잔여에서 빠집니다.</DialogDescription>
+          <DialogTitle>{emp.name} · 휴가 발생 등록</DialogTitle>
+          <DialogDescription>대체·보상휴가, 장기근속휴가, 기타휴가가 생긴 것을 기록합니다. 만료일을 넣으면 지난 뒤 잔여에서 빠집니다.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div>
             <Label>종류</Label>
             <select className={sel} value={category} onChange={(e) => setCategory(e.target.value as LeaveCategory)}>
-              <option value="replace">대체휴무</option>
-              <option value="comp">보상휴가</option>
+              <option value="replace">대체 및 보상휴가</option>
+              <option value="longterm">장기근속휴가</option>
+              <option value="other">기타휴가 (병가·경조사 등)</option>
             </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -238,7 +240,8 @@ export default function LeavePage() {
     const all = [
       ...(cur.main?.events ?? []).map((e) => ({ ...e, cat: mainCat })),
       ...cur.replace.events.map((e) => ({ ...e, cat: "replace" as LeaveCategory })),
-      ...cur.comp.events.map((e) => ({ ...e, cat: "comp" as LeaveCategory })),
+      ...cur.longterm.events.map((e) => ({ ...e, cat: "longterm" as LeaveCategory })),
+      ...cur.other.events.map((e) => ({ ...e, cat: "other" as LeaveCategory })),
     ];
     return all.sort((a, b) => b.date.localeCompare(a.date));
   }, [cur, mainCat]);
@@ -291,7 +294,7 @@ export default function LeavePage() {
                 </div>
                 <div className="flex gap-1.5">
                   <Button size="sm" onClick={() => setUseDlg(true)}><Plus className="w-3.5 h-3.5 mr-1" />휴가 사용</Button>
-                  <Button size="sm" variant="outline" onClick={() => setOccurDlg(true)}>대체·보상 발생</Button>
+                  <Button size="sm" variant="outline" onClick={() => setOccurDlg(true)}>휴가 발생 등록</Button>
                   <Button size="icon" variant="ghost" className="h-8 w-8" title="직원 정보 수정" onClick={() => setEmpDlg({ open: true, emp: sel_ })}><Pencil className="w-3.5 h-3.5" /></Button>
                   <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" title="직원 삭제"
                     onClick={() => { if (window.confirm(`${sel_.name} 직원과 모든 휴가 기록을 삭제할까요? 되돌릴 수 없습니다.`)) delEmp.mutate({ id: sel_.id }); }}><Trash2 className="w-3.5 h-3.5" /></Button>
@@ -307,10 +310,11 @@ export default function LeavePage() {
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {cur.main && <Stat title={CATEGORY_LABEL[mainCat]} s={cur.main} hint={mainCat === "annual" ? "연말에 소멸" : undefined} />}
-                <Stat title="대체휴무" s={cur.replace} />
-                <Stat title="보상휴가" s={cur.comp} />
+                <Stat title="대체 및 보상휴가" s={cur.replace} />
+                <Stat title="장기근속휴가" s={cur.longterm} />
+                <Stat title="기타휴가" s={cur.other} />
               </div>
 
               <Card>
@@ -354,7 +358,7 @@ export default function LeavePage() {
                 </CardContent>
               </Card>
               <p className="text-xs text-muted-foreground">
-                연차는 먼저 소멸하는 발생분부터 차감하며, 지난 연도에 쓰지 못한 연차는 소멸 처리됩니다. 대체휴무·보상휴가 발생 기록은 아래 '발생' 목록에서 지울 수 있습니다.
+                연차는 먼저 소멸하는 발생분부터 차감하며, 지난 연도에 쓰지 못한 연차는 소멸 처리됩니다. 발생 기록은 아래 '발생 기록' 목록에서 지울 수 있습니다.
               </p>
               <OccurList records={records} empId={sel_.id} onDelete={(id) => delRec.mutate({ id })} />
             </div>
@@ -375,7 +379,7 @@ function OccurList({ records, empId, onDelete }: { records: LeaveRecordLike[]; e
   return (
     <Card>
       <CardContent className="p-0">
-        <div className="px-4 py-2.5 border-b text-sm font-medium">대체휴무·보상휴가 발생 기록</div>
+        <div className="px-4 py-2.5 border-b text-sm font-medium">발생 기록</div>
         {list.map((r) => (
           <div key={r.id} className="flex items-center gap-3 px-4 py-2 border-b last:border-0 text-sm">
             <span className="whitespace-nowrap">{r.recordDate}</span>

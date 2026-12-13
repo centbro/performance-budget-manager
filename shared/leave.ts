@@ -6,7 +6,7 @@
  * - 대체휴무·보상휴가: 발생 내역을 직접 기록하고, 사용분을 발생 순서대로 차감. 만료일이 있으면 지난 뒤에는 잔여에서 뺀다.
  */
 export type LeaveType = "monthly" | "monthly-part" | "monthly-part32" | "annual";
-export type LeaveCategory = "monthly" | "annual" | "replace" | "comp";
+export type LeaveCategory = "monthly" | "annual" | "replace" | "comp" | "longterm" | "other";
 
 export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
   monthly: "월차",
@@ -15,10 +15,12 @@ export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
   annual: "연차 (근로기준법)",
 };
 export const CATEGORY_LABEL: Record<LeaveCategory, string> = {
-  monthly: "월차",
-  annual: "연차",
-  replace: "대체휴무",
-  comp: "보상휴가",
+  monthly: "연차휴가(월차)",
+  annual: "연차휴가",
+  replace: "대체 및 보상휴가",
+  comp: "대체 및 보상휴가",
+  longterm: "장기근속휴가",
+  other: "기타휴가",
 };
 
 export type LeaveEmployeeLike = { joinDate: string; contractEnd: string | null; leaveType: LeaveType };
@@ -211,8 +213,9 @@ function build(category: LeaveCategory, earns: Earn[], uses: LeaveRecordLike[], 
 
 export type LeaveSummary = {
   main: CategorySummary | null; // 월차 또는 연차
-  replace: CategorySummary;
-  comp: CategorySummary;
+  replace: CategorySummary; // 대체 및 보상휴가 (대체휴무+보상휴가 합산)
+  longterm: CategorySummary;
+  other: CategorySummary;
 };
 
 export function summarizeLeave(emp: LeaveEmployeeLike, records: LeaveRecordLike[], today: string): LeaveSummary {
@@ -222,17 +225,22 @@ export function summarizeLeave(emp: LeaveEmployeeLike, records: LeaveRecordLike[
   const mainUses = records.filter((r) => r.kind === "use" && r.category === mainCat);
   const main = build(mainCat, earns, mainUses, today, isAnnual);
 
-  const occurAs = (cat: LeaveCategory): CategorySummary => {
-    const occurs = records.filter((r) => r.kind === "occur" && r.category === cat);
+  const occurAs = (cat: LeaveCategory, cats: LeaveCategory[]): CategorySummary => {
+    const occurs = records.filter((r) => r.kind === "occur" && cats.includes(r.category));
     const e: Earn[] = occurs.map((o) => ({
       date: o.recordDate,
       amount: o.days,
       expireDate: o.expireDate || null,
-      label: `${CATEGORY_LABEL[cat]} 발생${o.reason ? ` (${o.reason})` : ""} (+${o.days}일)`,
+      label: `${CATEGORY_LABEL[o.category]} 발생${o.reason ? ` (${o.reason})` : ""} (+${o.days}일)`,
     }));
-    return build(cat, e, records.filter((r) => r.kind === "use" && r.category === cat), today, true);
+    return build(cat, e, records.filter((r) => r.kind === "use" && cats.includes(r.category)), today, true);
   };
-  return { main, replace: occurAs("replace"), comp: occurAs("comp") };
+  return {
+    main,
+    replace: occurAs("replace", ["replace", "comp"]),
+    longterm: occurAs("longterm", ["longterm"]),
+    other: occurAs("other", ["other"]),
+  };
 }
 
 /** 일수 표기: 1 → "1일", 0.5 → "0.5일" */
