@@ -8,7 +8,7 @@ export type ImportRow = {
   reason: string;
   expireDate: null;
 };
-export type ImportResult = { rows: ImportRow[]; warnings: string[] };
+export type ImportResult = { rows: ImportRow[]; warnings: string[]; recognizedLines: number };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -25,11 +25,12 @@ export function parseLeaveGrid(text: string, year: number, mainCategory: "annual
   const warnings: string[] = [];
   const reasonByDate = new Map<string, string>();
   let month = 0;
+  let recognizedLines = 0;
 
   const lines = text.split(/\r?\n/);
   for (const raw of lines) {
     if (!raw.trim()) continue;
-    const cells = raw.split("\t").map((c) => c.trim());
+    const cells = raw.split("\t").map((c) => c.replace(/[\u00a0"]/g, "").trim());
 
     // 대체휴무 발생 설명 줄: "대체휴무 08.15 광복절 대체휴무발생"
     const sub = raw.trim().match(/^대체휴무\s+(\d{1,2})\.(\d{1,2})\s+(.+)$/);
@@ -44,10 +45,14 @@ export function parseLeaveGrid(text: string, year: number, mainCategory: "annual
       continue;
     }
 
+    const KNOWN = ["연차", "대체보상발생", "대체보상사용", "장기근속", "기타", "병가"];
+    const norm = (v: string) => v.replace(/\s+/g, "");
     const m = cells[0].match(/^(\d{1,2})월$/);
     if (m) month = Number(m[1]);
-    const label = (m ? cells[1] : cells[1] || cells[0]).replace(/\s+/g, "");
-    const dayStart = m || cells[1] ? 2 : 1;
+    // 구분(라벨) 칸 위치: 월 칸 다음, 또는 월 칸이 비었으면 그 다음, 앞 탭이 사라졌다면 첫 칸
+    const labelIdx = m ? 1 : KNOWN.includes(norm(cells[0])) && !KNOWN.includes(norm(cells[1] ?? "")) ? 0 : 1;
+    const label = norm(cells[labelIdx] ?? "");
+    const dayStart = labelIdx + 1;
     if (!month) continue;
 
     let spec: { kind: "use" | "occur"; category: LeaveCategory; reason: string } | null = null;
@@ -58,6 +63,7 @@ export function parseLeaveGrid(text: string, year: number, mainCategory: "annual
     else if (label === "기타") spec = { kind: "use", category: "other", reason: "" };
     else if (label === "병가") spec = { kind: "use", category: "other", reason: "병가" };
     if (!spec) continue;
+    recognizedLines++;
 
     let sum = 0;
     for (let d = 1; d <= 31; d++) {
@@ -85,5 +91,7 @@ export function parseLeaveGrid(text: string, year: number, mainCategory: "annual
       if (why) r.reason = why;
     }
   }
-  return { rows, warnings };
+  if (!text.includes("\t")) warnings.push("탭(칸 구분)이 없습니다. 채팅창·메모장에서 복사하면 빈 칸이 사라져 날짜를 알 수 없어요. 엑셀에서 표를 직접 복사해 붙여넣어 주세요.");
+  else if (recognizedLines === 0) warnings.push("연차·대체보상발생·대체보상사용·장기근속·기타·병가 줄을 찾지 못했습니다. '1월' 칸과 구분 칸이 표 맨 왼쪽부터 복사됐는지 확인해 주세요.");
+  return { rows, warnings, recognizedLines };
 }

@@ -90,3 +90,17 @@ describe("표 붙여넣기", () => {
     expect(r.warnings.length).toBe(1);
   });
 });
+
+describe("붙여넣기 보완", () => {
+  const cellsRow = (label: string, d: Record<number, string>, total: string) =>
+    [label, ...Array.from({ length: 31 }, (_, i) => d[i + 1] ?? ""), total].join("\t");
+  it("앞 탭이 사라져도 첫 칸이 구분이면 읽는다", () => {
+    const r = parseLeaveGrid(`1월\t${cellsRow("연차", { 4: "1" }, "1")}\n${cellsRow("대체보상발생", { 2: "1" }, "1")}`.replace("1월\t", "1월\t"), 2026, "annual");
+    expect(r.rows.map((x) => x.recordDate)).toEqual(["2026-01-04", "2026-01-02"]);
+  });
+  it("탭이 없으면 이유를 알려준다", () => {
+    const r = parseLeaveGrid("1월 연차 1.000", 2026, "annual");
+    expect(r.rows).toEqual([]);
+    expect(r.warnings[0]).toContain("탭");
+  });
+});
