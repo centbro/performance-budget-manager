@@ -219,14 +219,13 @@ function ImportDialog({ emp, mainCat, existing, onClose }: { emp: Emp; mainCat: 
   const cnt = (f: (r: { kind: string; category: string }) => boolean) => fresh.filter(f).length;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{emp.name} · 표 붙여넣기로 한 번에 입력</DialogTitle>
           <DialogDescription>엑셀의 월별 일자 표(연차·대체보상발생·대체보상사용·장기근속·기타·병가 줄)를 복사해 붙여넣으세요. 이미 들어 있는 같은 기록은 건너뜁니다.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="flex items-center gap-2"><Label className="shrink-0">연도</Label><Input className="w-24" value={year} onChange={(e) => setYear(e.target.value)} /></div>
-          <Textarea rows={10} className="font-mono text-xs" value={text} placeholder="여기에 표를 붙여넣기 (Ctrl+V)" onChange={(e) => setText(e.target.value)} />
           {parsed && (
             <div className="rounded-md bg-muted px-3 py-2 text-sm space-y-1">
               <p>넣을 기록 <b>{fresh.length}건</b>{parsed.rows.length !== fresh.length && ` (이미 있는 ${parsed.rows.length - fresh.length}건 제외)`}</p>
@@ -236,6 +235,7 @@ function ImportDialog({ emp, mainCat, existing, onClose }: { emp: Emp; mainCat: 
               {parsed.warnings.map((w, i) => <p key={i} className="text-xs text-red-600">{w}</p>)}
             </div>
           )}
+          <Textarea rows={5} wrap="off" className="font-mono text-xs whitespace-pre overflow-x-auto" value={text} placeholder="여기에 표를 붙여넣기 (Ctrl+V)" onChange={(e) => setText(e.target.value)} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>취소</Button>
