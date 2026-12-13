@@ -46,7 +46,7 @@ import { aiProcedure, AI_FEATURES } from "./aiGate";
 import { buildIdeaEvalPrompt, parseIdeaEval } from "./ideaEval";
 import { kstDateString } from "../shared/access";
 import { addTodo, deleteDoneTodos, deleteTodo, listTodos, updateTodo } from "./todoDb";
-import { addLeaveEmployee, addLeaveRecords, deleteLeaveEmployee, deleteLeaveRecord, getLeaveEmployee, listLeaveEmployees, listLeaveRecords, updateLeaveEmployee } from "./leaveDb";
+import { addLeaveEmployee, addLeaveRecords, deleteLeaveEmployee, deleteLeaveUses, deleteLeaveRecord, getLeaveEmployee, listLeaveEmployees, listLeaveRecords, updateLeaveEmployee } from "./leaveDb";
 import { addToClass, classMembersOf, deleteClass, findOrCreateClass, getClass, getRecords, listClasses, participantClassMap, renameClass, saveMarks, setClassMembers, setParticipantClasses } from "./attendanceDb";
 import { ATTENDANCE_STATUSES, isDateStr, monthRange, summarize, type AttendanceStatus } from "../shared/attendance";
 import { getMonthlyCounts, getUsageSummary } from "./aiUsageDb";
@@ -502,6 +502,7 @@ const leaveRouter = router({
   addRecords: protectedProcedure
     .input(z.object({
       employeeId: z.number(),
+      replaceUses: z.boolean().default(false),
       rows: z.array(z.object({
         kind: z.enum(["use", "occur"]),
         category: z.enum(["monthly", "annual", "replace", "comp", "longterm", "other"]),
@@ -513,6 +514,7 @@ const leaveRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       if (!(await getLeaveEmployee(ctx.user.id, input.employeeId))) throw new TRPCError({ code: "NOT_FOUND", message: "직원을 찾을 수 없습니다." });
+      if (input.replaceUses) await deleteLeaveUses(ctx.user.id, input.employeeId);
       await addLeaveRecords(ctx.user.id, input.employeeId, input.rows);
       return { ok: true };
     }),

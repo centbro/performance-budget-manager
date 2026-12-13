@@ -104,3 +104,31 @@ describe("붙여넣기 보완", () => {
     expect(r.warnings[0]).toContain("탭");
   });
 });
+
+import { parseLeaveUseList } from "../shared/leaveImport";
+describe("사용 목록 붙여넣기", () => {
+  const t = [
+    "2026년 11월 20일\t5시간\t5시간\t연차\t개인 사유\t🗑",
+    "2026년 11월 20일\t3시간\t3시간\t🗓기타\t개인 사유\t🗑",
+    "2026년 11월 6일\t1일\t1일\t⏱보상\t출산\t🗑",
+    "2026년 8월 20일\t1일\t1일\t⏱보상\t개인 사정\t🗑",
+    "2026년 4월 22일\t반차\t반차\t🔄대체\t개인 사유\t🗑",
+    "2026년 2월 5일\t1일\t1일\t🔄대체\t-\t🗑",
+  ].join("\n");
+  it("시간·반차를 일로 바꾸고 구분을 나눈다", () => {
+    const r = parseLeaveUseList(t, "annual", true);
+    expect(r.warnings).toEqual([]);
+    expect(r.rows.map((x) => [x.category, x.recordDate, x.days, x.reason])).toEqual([
+      ["annual", "2026-11-20", 0.625, "개인 사유"],
+      ["other", "2026-11-20", 0.375, "개인 사유"],
+      ["longterm", "2026-11-06", 1, "출산"],
+      ["replace", "2026-08-20", 1, "개인 사정"],
+      ["replace", "2026-04-22", 0.5, "개인 사유"],
+      ["replace", "2026-02-05", 1, ""],
+    ]);
+  });
+  it("탭 없이 공백이어도 읽는다", () => {
+    const r = parseLeaveUseList("2026년 7월 29일 1일 1일 기타 자녀 방학", "annual", true);
+    expect(r.rows[0]).toMatchObject({ category: "other", days: 1, reason: "자녀 방학" });
+  });
+});

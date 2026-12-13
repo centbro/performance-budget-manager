@@ -57,3 +57,9 @@ export async function deleteLeaveRecord(userId: number, id: number) {
   const d = await db();
   await d.delete(leaveRecords).where(and(eq(leaveRecords.id, id), eq(leaveRecords.userId, userId)));
 }
+
+/** 한 직원의 사용 기록만 모두 지운다(발생 기록은 그대로) */
+export async function deleteLeaveUses(userId: number, employeeId: number) {
+  const d = await db();
+  await d.delete(leaveRecords).where(and(eq(leaveRecords.employeeId, employeeId), eq(leaveRecords.userId, userId), eq(leaveRecords.kind, "use")));
+}

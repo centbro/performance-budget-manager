@@ -95,3 +95,50 @@ export function parseLeaveGrid(text: string, year: number, mainCategory: "annual
   else if (recognizedLines === 0) warnings.push("연차·대체보상발생·대체보상사용·장기근속·기타·병가 줄을 찾지 못했습니다. '1월' 칸과 구분 칸이 표 맨 왼쪽부터 복사됐는지 확인해 주세요.");
   return { rows, warnings, recognizedLines };
 }
+
+/** 한 줄이 "2026년 11월 20일 5시간 5시간 연차 개인 사유" 같은 사용 목록 형식인지 */
+export const looksLikeUseList = (text: string) => /^\s*\d{4}년\s*\d{1,2}월\s*\d{1,2}일/m.test(text);
+
+const amountOf = (tok: string): number | null => {
+  if (tok === "반차") return 0.5;
+  let m = tok.match(/^(\d+(?:\.\d+)?)일$/);
+  if (m) return Number(m[1]);
+  m = tok.match(/^(\d+(?:\.\d+)?)시간$/);
+  if (m) return Math.round((Number(m[1]) / 8) * 1000) / 1000; // 8시간 = 1일
+  return null;
+};
+
+/**
+ * 휴가 사용 목록("2026년 11월 20일  5시간  5시간  연차  개인 사유  🗑")을 사용 기록으로 바꾼다.
+ * 구분: 연차 → 연차(월차), 🗓기타 → 기타휴가, 🔄대체·⏱보상 → 대체 및 보상휴가.
+ * birthAsLongterm=true면 사유에 '출산'이 든 ⏱보상은 장기근속휴가로 넣는다.
+ */
+export function parseLeaveUseList(text: string, mainCategory: "annual" | "monthly", birthAsLongterm: boolean): ImportResult {
+  const rows: ImportRow[] = [];
+  const warnings: string[] = [];
+  let recognizedLines = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/[\u00a0\uD800-\uDFFF\u2300-\u23FF\uFE0F]/g, " ").trim(); // 이모지(🗑🗓⏱🔄)·nbsp 제거
+    const m = line.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일\s+(.+)$/);
+    if (!m) continue;
+    const toks = m[4].split(/\s+/).filter(Boolean);
+    const amt = amountOf(toks[0]);
+    if (amt == null) { warnings.push(`금액을 읽지 못해 건너뜀: ${line}`); continue; }
+    let i = 1;
+    while (i < toks.length && amountOf(toks[i]) != null) i++; // 같은 금액이 한 번 더 있는 칸
+    const kindWord = toks[i] ?? "";
+    const reason = toks.slice(i + 1).join(" ").replace(/^-$/, "").trim();
+    let category: LeaveCategory | null = null;
+    if (kindWord.includes("연차")) category = mainCategory;
+    else if (kindWord.includes("기타")) category = "other";
+    else if (kindWord.includes("대체")) category = "replace";
+    else if (kindWord.includes("보상")) category = birthAsLongterm && reason.includes("출산") ? "longterm" : "replace";
+    if (!category) { warnings.push(`구분(연차/기타/대체/보상)을 읽지 못해 건너뜀: ${line}`); continue; }
+    const date = `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+    if (new Date(+m[1], +m[2] - 1, +m[3]).getMonth() !== +m[2] - 1) { warnings.push(`없는 날짜: ${line}`); continue; }
+    recognizedLines++;
+    rows.push({ kind: "use", category, recordDate: date, days: amt, reason, expireDate: null });
+  }
+  if (!recognizedLines) warnings.push("'2026년 11월 20일 …' 형식의 줄을 찾지 못했습니다.");
+  return { rows, warnings, recognizedLines };
+}

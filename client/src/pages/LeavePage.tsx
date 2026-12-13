@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { parseLeaveGrid } from "@shared/leaveImport";
+import { looksLikeUseList, parseLeaveGrid, parseLeaveUseList } from "@shared/leaveImport";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_WORK_DAYS } from "@shared/workDays";
 import { holidayName, workingSegments, hasHolidayData } from "@shared/holidays";
@@ -206,12 +206,20 @@ function ImportDialog({ emp, mainCat, existing, onClose }: { emp: Emp; mainCat: 
   const utils = trpc.useUtils();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [text, setText] = useState("");
-  const parsed = useMemo(() => (text.trim() ? parseLeaveGrid(text, Number(year) || new Date().getFullYear(), mainCat === "annual" ? "annual" : "monthly") : null), [text, year, mainCat]);
+  const [birthLong, setBirthLong] = useState(true);
+  const [replaceUses, setReplaceUses] = useState(false);
+  const isList = looksLikeUseList(text);
+  const mainKey = mainCat === "annual" ? "annual" : "monthly";
+  const parsed = useMemo(() => {
+    if (!text.trim()) return null;
+    return isList ? parseLeaveUseList(text, mainKey, birthLong) : parseLeaveGrid(text, Number(year) || new Date().getFullYear(), mainKey);
+  }, [text, year, mainKey, isList, birthLong]);
   const fresh = useMemo(() => {
     if (!parsed) return [];
+    if (replaceUses) return parsed.rows;
     const have = new Set(existing.filter((r) => r.employeeId === emp.id).map((r) => `${r.kind}|${r.category}|${r.recordDate}|${r.days}`));
     return parsed.rows.filter((r) => !have.has(`${r.kind}|${r.category}|${r.recordDate}|${r.days}`));
-  }, [parsed, existing, emp.id]);
+  }, [parsed, existing, emp.id, replaceUses]);
   const mut = trpc.leave.addRecords.useMutation({
     onSuccess: () => { utils.leave.overview.invalidate(); toast.success(`${fresh.length}건을 넣었습니다.`); onClose(); },
     onError: () => toast.error("저장하지 못했습니다."),
@@ -222,10 +230,14 @@ function ImportDialog({ emp, mainCat, existing, onClose }: { emp: Emp; mainCat: 
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{emp.name} · 표 붙여넣기로 한 번에 입력</DialogTitle>
-          <DialogDescription>엑셀의 월별 일자 표(연차·대체보상발생·대체보상사용·장기근속·기타·병가 줄)를 복사해 붙여넣으세요. 이미 들어 있는 같은 기록은 건너뜁니다.</DialogDescription>
+          <DialogDescription>엑셀의 월별 일자 표, 또는 "2026년 11월 20일 5시간 연차 개인 사유" 같은 사용 목록을 붙여넣으세요. 이미 들어 있는 같은 기록은 건너뜁니다.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="flex items-center gap-2"><Label className="shrink-0">연도</Label><Input className="w-24" value={year} onChange={(e) => setYear(e.target.value)} /></div>
+          {!isList && <div className="flex items-center gap-2"><Label className="shrink-0">연도</Label><Input className="w-24" value={year} onChange={(e) => setYear(e.target.value)} /></div>}
+          <div className="space-y-1 text-sm">
+            {isList && <label className="flex items-center gap-2"><input type="checkbox" checked={birthLong} onChange={(e) => setBirthLong(e.target.checked)} />사유에 '출산'이 든 ⏱보상은 장기근속휴가로 넣기</label>}
+            <label className="flex items-center gap-2"><input type="checkbox" checked={replaceUses} onChange={(e) => setReplaceUses(e.target.checked)} />이 직원의 기존 <b>사용 기록</b>을 모두 지우고 이 내용으로 바꾸기 (발생 기록은 유지)</label>
+          </div>
           {parsed && (
             <div className="rounded-md bg-muted px-3 py-2 text-sm space-y-1">
               <p>넣을 기록 <b>{fresh.length}건</b>{parsed.rows.length !== fresh.length && ` (이미 있는 ${parsed.rows.length - fresh.length}건 제외)`}</p>
@@ -239,7 +251,7 @@ function ImportDialog({ emp, mainCat, existing, onClose }: { emp: Emp; mainCat: 
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>취소</Button>
-          <Button disabled={!fresh.length || mut.isPending} onClick={() => mut.mutate({ employeeId: emp.id, rows: fresh })}>넣기</Button>
+          <Button disabled={!fresh.length || mut.isPending} onClick={() => mut.mutate({ employeeId: emp.id, replaceUses, rows: fresh })}>넣기</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
