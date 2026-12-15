@@ -258,17 +258,103 @@ function ImportDialog({ emp, mainCat, existing, onClose }: { emp: Emp; mainCat: 
   );
 }
 
-function Stat({ title, s, hint }: { title: string; s: CategorySummary; hint?: string }) {
+function Stat({ title, s, year, curYear, hint }: { title: string; s: CategorySummary; year: number; curYear: number; hint?: string }) {
+  const sumIn = (t: "earn" | "use") => r3(s.events.filter((e) => e.type === t && e.date.startsWith(String(year))).reduce((n, e) => n + Math.abs(e.amount), 0));
+  const label = year === curYear ? "남음" : year < curYear ? "연말 기준" : "연말 예상";
   return (
     <Card>
       <CardContent className="p-4">
         <p className="text-xs text-muted-foreground">{title}</p>
-        <p className="text-2xl font-bold mt-1">{fmtDays(s.remain)}<span className="ml-1 text-xs font-normal text-muted-foreground">남음</span></p>
-        <p className="text-xs text-muted-foreground mt-1">발생 {fmtDays(s.earned)} · 사용 {fmtDays(s.used)}{s.expired > 0 ? ` · 소멸 ${fmtDays(s.expired)}` : ""}</p>
-        {s.overdraft > 0 && <p className="text-xs text-red-600 mt-1">잔여보다 {fmtDays(s.overdraft)} 더 사용했습니다</p>}
+        <p className="text-2xl font-bold mt-1">{fmtDays(s.remain)}<span className="ml-1 text-xs font-normal text-muted-foreground">{label}</span></p>
+        <p className="text-xs text-muted-foreground mt-1">{year}년 발생 {fmtDays(sumIn("earn"))} · 사용 {fmtDays(sumIn("use"))}</p>
+        {year === curYear && s.overdraft > 0 && <p className="text-xs text-red-600 mt-1">잔여보다 {fmtDays(s.overdraft)} 더 사용했습니다</p>}
         {hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>}
       </CardContent>
     </Card>
+  );
+}
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+const ROWS: { label: string; match: (r: LeaveRecordLike) => boolean }[] = [
+  { label: "연차", match: (r) => r.kind === "use" && (r.category === "annual" || r.category === "monthly") },
+  { label: "대체보상발생", match: (r) => r.kind === "occur" && (r.category === "replace" || r.category === "comp") },
+  { label: "대체보상사용", match: (r) => r.kind === "use" && (r.category === "replace" || r.category === "comp") },
+  { label: "장기근속", match: (r) => r.kind === "use" && r.category === "longterm" },
+  { label: "기타", match: (r) => r.kind === "use" && r.category === "other" },
+];
+
+/** 월별 일자 표: 엑셀처럼 월마다 연차·대체보상발생·대체보상사용·장기근속·기타 줄, 1~31일 칸 */
+function MonthlyGrid({ year, records, workDays }: { year: number; records: LeaveRecordLike[]; workDays: number[] }) {
+  const inYear = records.filter((r) => r.recordDate.startsWith(String(year)));
+  const work = new Set(workDays);
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(r3(n)));
+  return (
+    <div className="overflow-x-auto">
+      <table className="text-xs border-collapse min-w-full">
+        <thead>
+          <tr className="text-muted-foreground">
+            <th className="sticky left-0 z-10 bg-card w-9 px-1 py-1.5 font-normal border-b">월</th>
+            <th className="sticky left-9 z-10 bg-card px-2 py-1.5 font-normal text-left border-b whitespace-nowrap">구분</th>
+            {Array.from({ length: 31 }, (_, i) => <th key={i} className="w-7 min-w-7 px-0 py-1.5 font-normal border-b">{i + 1}</th>)}
+            <th className="px-2 py-1.5 font-normal border-b whitespace-nowrap">합계</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: 12 }, (_, mi) => {
+            const m = mi + 1;
+            const days = new Date(year, m, 0).getDate();
+            return ROWS.map((row, ri) => {
+              const list = inYear.filter((r) => Number(r.recordDate.slice(5, 7)) === m && row.match(r));
+              const byDay = new Map<number, LeaveRecordLike[]>();
+              for (const r of list) { const d = Number(r.recordDate.slice(8, 10)); byDay.set(d, [...(byDay.get(d) ?? []), r]); }
+              const total = r3(list.reduce((n, r) => n + r.days, 0));
+              return (
+                <tr key={`${m}-${ri}`} className={ri === ROWS.length - 1 ? "border-b-2 border-border" : "border-b border-border/40"}>
+                  {ri === 0 && <td rowSpan={ROWS.length} className="sticky left-0 z-10 bg-card text-center font-medium align-middle border-r">{m}월</td>}
+                  <td className="sticky left-9 z-10 bg-card px-2 py-1 whitespace-nowrap text-muted-foreground">{row.label}</td>
+                  {Array.from({ length: 31 }, (_, di) => {
+                    const d = di + 1;
+                    if (d > days) return <td key={d} className="bg-muted" />;
+                    const ds = `${year}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                    const off = !work.has(new Date(year, m - 1, d).getDay());
+                    const hol = holidayName(ds);
+                    const cell = byDay.get(d);
+                    const sum = cell ? r3(cell.reduce((n, r) => n + r.days, 0)) : 0;
+                    const tip = cell ? cell.map((r) => `${CATEGORY_LABEL[r.category]} ${fmt(r.days)}일${r.reason ? ` · ${r.reason}` : ""}`).join("\n") : hol ?? "";
+                    return (
+                      <td key={d} title={tip} className={`text-center px-0 py-1 ${hol ? "bg-red-50" : off ? "bg-muted/60" : ""} ${cell ? (row.label === "대체보상발생" ? "bg-green-100 font-semibold text-green-800" : "bg-primary/15 font-semibold text-foreground") : ""}`}>
+                        {cell ? fmt(sum) : ""}
+                      </td>
+                    );
+                  })}
+                  <td className={`px-2 text-right whitespace-nowrap ${total ? "font-semibold" : "text-muted-foreground"}`}>{fmt(total)}</td>
+                </tr>
+              );
+            });
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** 이 해의 기록 목록 (삭제용) */
+function RecordList({ year, records, onDelete }: { year: number; records: LeaveRecordLike[]; onDelete: (id: number) => void }) {
+  const list = records.filter((r) => r.recordDate.startsWith(String(year))).sort((a, b) => b.recordDate.localeCompare(a.recordDate) || b.id - a.id);
+  return (
+    <details className="rounded-lg border bg-card">
+      <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium">{year}년 기록 목록 ({list.length}건) — 삭제할 때 열어 보세요</summary>
+      {list.length === 0 ? <p className="px-4 py-4 text-sm text-muted-foreground">기록이 없습니다.</p> : list.map((r) => (
+        <div key={r.id} className="flex items-center gap-3 px-4 py-2 border-t text-sm">
+          <span className="whitespace-nowrap">{r.recordDate}</span>
+          <span className="whitespace-nowrap w-28">{r.kind === "occur" ? "발생" : "사용"} · {CATEGORY_LABEL[r.category]}</span>
+          <span className={`whitespace-nowrap ${r.kind === "occur" ? "text-green-700" : "text-red-600"}`}>{r.kind === "occur" ? "+" : "-"}{fmtDays(r.days)}</span>
+          <span className="flex-1 text-muted-foreground truncate">{r.reason}{r.expireDate ? ` · ${r.expireDate}까지` : ""}</span>
+          <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" title="삭제"
+            onClick={() => { if (window.confirm("이 기록을 삭제할까요?")) onDelete(r.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>
+        </div>
+      ))}
+    </details>
   );
 }
 
@@ -306,23 +392,25 @@ export default function LeavePage() {
 
   const cur = sel_ ? summaries.get(sel_.id) : null;
   const mainCat: LeaveCategory = sel_?.leaveType === "annual" ? "annual" : "monthly";
-  const events = useMemo(() => {
-    if (!cur) return [];
-    const all = [
-      ...(cur.main?.events ?? []).map((e) => ({ ...e, cat: mainCat })),
-      ...cur.replace.events.map((e) => ({ ...e, cat: "replace" as LeaveCategory })),
-      ...cur.longterm.events.map((e) => ({ ...e, cat: "longterm" as LeaveCategory })),
-      ...cur.other.events.map((e) => ({ ...e, cat: "other" as LeaveCategory })),
-    ];
-    return all.sort((a, b) => b.date.localeCompare(a.date));
-  }, [cur, mainCat]);
+  const curYear = Number(today.slice(0, 4));
+  const [year, setYear] = useState(curYear);
+  const { data: workData } = trpc.localAuth.workDays.useQuery();
+  const workDays = workData?.days ?? DEFAULT_WORK_DAYS;
+  const empRecords = useMemo(() => (sel_ ? records.filter((r) => r.employeeId === sel_.id) : []), [records, sel_]);
+  // 선택한 해 기준 요약(올해면 오늘 기준, 다른 해면 그해 12월 31일 기준)
+  const ySum = useMemo(() => {
+    if (!sel_) return null;
+    const asOf = year === curYear ? today : `${year}-12-31`;
+    return summarizeLeave({ joinDate: sel_.joinDate, contractEnd: sel_.contractEnd, leaveType: sel_.leaveType as LeaveType }, empRecords, asOf);
+  }, [sel_, empRecords, year, curYear, today]);
+  const firstYear = sel_ ? Number(sel_.joinDate.slice(0, 4)) : curYear;
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">연차 관리</h1>
-          <p className="text-sm text-muted-foreground">직원별 월차·연차·대체휴무·보상휴가의 발생과 사용, 남은 일수를 관리합니다.</p>
+          <p className="text-sm text-muted-foreground">직원별 연차휴가·대체 및 보상휴가·장기근속휴가·기타휴가의 발생과 사용, 남은 일수를 관리합니다.</p>
         </div>
         <Button onClick={() => setEmpDlg({ open: true, emp: null })}><UserPlus className="w-4 h-4 mr-1" />직원 등록</Button>
       </div>
@@ -382,57 +470,32 @@ export default function LeavePage() {
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {cur.main && <Stat title={CATEGORY_LABEL[mainCat]} s={cur.main} hint={mainCat === "annual" ? "연말에 소멸" : undefined} />}
-                <Stat title="대체 및 보상휴가" s={cur.replace} />
-                <Stat title="장기근속휴가" s={cur.longterm} />
-                <Stat title="기타휴가" s={cur.other} />
+              <div className="flex items-center justify-center gap-2">
+                <Button size="icon" variant="outline" className="h-8 w-8" disabled={year <= firstYear} onClick={() => setYear(year - 1)}>‹</Button>
+                <span className="text-base font-semibold w-24 text-center">{year}년</span>
+                <Button size="icon" variant="outline" className="h-8 w-8" disabled={year >= curYear + 1} onClick={() => setYear(year + 1)}>›</Button>
+                {year !== curYear && <Button size="sm" variant="ghost" onClick={() => setYear(curYear)}>올해로</Button>}
               </div>
+
+              {ySum && (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {ySum.main && <Stat title={CATEGORY_LABEL[mainCat]} s={ySum.main} year={year} curYear={curYear} hint={mainCat === "annual" ? "연말에 소멸" : undefined} />}
+                  <Stat title="대체 및 보상휴가" s={ySum.replace} year={year} curYear={curYear} />
+                  <Stat title="장기근속휴가" s={ySum.longterm} year={year} curYear={curYear} />
+                  <Stat title="기타휴가" s={ySum.other} year={year} curYear={curYear} />
+                </div>
+              )}
 
               <Card>
                 <CardContent className="p-0">
-                  <div className="px-4 py-2.5 border-b text-sm font-medium">발생·사용 내역</div>
-                  {events.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">아직 내역이 없습니다.</p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead className="text-xs text-muted-foreground">
-                          <tr className="border-b">
-                            <th className="text-left font-normal px-4 py-2">날짜</th>
-                            <th className="text-left font-normal px-2 py-2">종류</th>
-                            <th className="text-left font-normal px-2 py-2">내용</th>
-                            <th className="text-right font-normal px-2 py-2">변동</th>
-                            <th className="text-right font-normal px-2 py-2">잔여</th>
-                            <th className="w-10" />
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {events.map((e, i) => (
-                            <tr key={i} className={`border-b last:border-0 ${e.date > today ? "text-muted-foreground" : ""}`}>
-                              <td className="px-4 py-2 whitespace-nowrap">{e.date}</td>
-                              <td className="px-2 py-2 whitespace-nowrap">{CATEGORY_LABEL[e.cat]}</td>
-                              <td className="px-2 py-2">{e.label}{e.date > today && e.type === "earn" ? " (예정)" : ""}</td>
-                              <td className={`px-2 py-2 text-right whitespace-nowrap ${e.amount < 0 ? "text-red-600" : "text-green-700"}`}>{e.amount > 0 ? "+" : ""}{e.amount}</td>
-                              <td className="px-2 py-2 text-right whitespace-nowrap">{e.balance}</td>
-                              <td className="px-1">
-                                {e.recordId != null && (
-                                  <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" title="이 사용 기록 삭제"
-                                    onClick={() => { if (window.confirm("이 기록을 삭제할까요?")) delRec.mutate({ id: e.recordId! }); }}><Trash2 className="w-3.5 h-3.5" /></Button>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  <div className="px-4 py-2.5 border-b text-sm font-medium flex items-center justify-between">
+                    <span>{year}년 월별 사용 내역</span>
+                    <span className="text-xs font-normal text-muted-foreground">칸에 마우스를 올리면 사유가 보입니다 · 회색=쉬는 요일, 붉은색=공휴일</span>
+                  </div>
+                  <MonthlyGrid year={year} records={empRecords} workDays={workDays} />
                 </CardContent>
               </Card>
-              <p className="text-xs text-muted-foreground">
-                연차는 먼저 소멸하는 발생분부터 차감하며, 지난 연도에 쓰지 못한 연차는 소멸 처리됩니다. 발생 기록은 아래 '발생 기록' 목록에서 지울 수 있습니다.
-              </p>
-              <OccurList records={records} empId={sel_.id} onDelete={(id) => delRec.mutate({ id })} />
+              <RecordList year={year} records={empRecords} onDelete={(id) => delRec.mutate({ id })} />
             </div>
           )}
         </div>
@@ -446,23 +509,3 @@ export default function LeavePage() {
   );
 }
 
-function OccurList({ records, empId, onDelete }: { records: LeaveRecordLike[]; empId: number; onDelete: (id: number) => void }) {
-  const list = records.filter((r) => r.kind === "occur" && r.employeeId === empId);
-  if (!list.length) return null;
-  return (
-    <Card>
-      <CardContent className="p-0">
-        <div className="px-4 py-2.5 border-b text-sm font-medium">발생 기록</div>
-        {list.map((r) => (
-          <div key={r.id} className="flex items-center gap-3 px-4 py-2 border-b last:border-0 text-sm">
-            <span className="whitespace-nowrap">{r.recordDate}</span>
-            <span className="whitespace-nowrap">{CATEGORY_LABEL[r.category]} +{r.days}일</span>
-            <span className="flex-1 text-muted-foreground truncate">{r.reason}{r.expireDate ? ` · ${r.expireDate}까지` : ""}</span>
-            <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" title="삭제"
-              onClick={() => { if (window.confirm("이 발생 기록을 삭제할까요? 이 휴가에 이미 쓴 기록은 남습니다.")) onDelete(r.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
