@@ -150,3 +150,30 @@ describe("스케줄 연동 제목", () => {
     expect(isLeaveTitle("명랑운동회")).toBe(false);
   });
 });
+
+describe("발생일이 어긋난 경우", () => {
+  it("대체·보상: 발생일보다 먼저 쓴 사용분도 합계로 차감하고 early로 알린다", () => {
+    const emp = { joinDate: "2020-01-01", contractEnd: null, leaveType: "annual" as const };
+    const s = summarizeLeave(emp, [
+      { id: 1, kind: "use", category: "replace", recordDate: "2026-02-05", days: 1 },
+      { id: 2, kind: "occur", category: "replace", recordDate: "2026-02-07", days: 1 },
+      { id: 3, kind: "occur", category: "replace", recordDate: "2026-03-01", days: 2 },
+    ], "2026-12-13");
+    expect(s.replace.remain).toBe(2);
+    expect(s.replace.early).toBe(1);
+    expect(s.replace.overdraft).toBe(0);
+  });
+  it("정말 모자라면 overdraft", () => {
+    const emp = { joinDate: "2020-01-01", contractEnd: null, leaveType: "annual" as const };
+    const s = summarizeLeave(emp, [
+      { id: 1, kind: "occur", category: "other", recordDate: "2026-02-07", days: 1 },
+      { id: 2, kind: "use", category: "other", recordDate: "2026-03-01", days: 3 },
+    ], "2026-12-13");
+    expect(s.other.overdraft).toBe(2);
+  });
+  it("0.375일 같은 시간 단위가 그대로 합산된다", () => {
+    const emp = { joinDate: "2025-01-01", contractEnd: null, leaveType: "annual" as const };
+    const s = summarizeLeave(emp, [{ id: 1, kind: "use", category: "annual", recordDate: "2026-02-01", days: 0.375 }], "2026-12-13");
+    expect(s.main!.used).toBe(0.375);
+  });
+});

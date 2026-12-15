@@ -303,7 +303,7 @@ CREATE TABLE IF NOT EXISTS \`leave_records\` (
   \`kind\` varchar(8) NOT NULL,
   \`category\` varchar(12) NOT NULL,
   \`recordDate\` varchar(10) NOT NULL,
-  \`days\` decimal(6,2) NOT NULL,
+  \`days\` decimal(6,3) NOT NULL,
   \`reason\` varchar(200) NOT NULL DEFAULT '',
   \`expireDate\` varchar(10) NULL,
   \`scheduleId\` int NULL,
@@ -498,6 +498,7 @@ export async function autoCreateTables() {
     for (const col of [
       "ALTER TABLE aggregate_records ADD COLUMN unknown int NOT NULL DEFAULT 0",
       "ALTER TABLE leave_records ADD COLUMN scheduleId int NULL",
+      "ALTER TABLE leave_records MODIFY COLUMN days decimal(6,3) NOT NULL",
       "ALTER TABLE participants ADD COLUMN nationality varchar(100) NULL",
       "ALTER TABLE participants ADD COLUMN phone varchar(30) NULL",
       "ALTER TABLE participants ADD COLUMN visaType varchar(50) NULL",

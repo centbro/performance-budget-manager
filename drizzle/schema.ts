@@ -518,7 +518,7 @@ export const leaveRecords = mysqlTable("leave_records", {
   kind: varchar("kind", { length: 8 }).notNull(), // use | occur
   category: varchar("category", { length: 12 }).notNull(), // monthly | annual | replace | comp
   recordDate: varchar("recordDate", { length: 10 }).notNull(),
-  days: decimal("days", { precision: 6, scale: 2 }).notNull(),
+  days: decimal("days", { precision: 6, scale: 3 }).notNull(),
   reason: varchar("reason", { length: 200 }).notNull().default(""),
   expireDate: varchar("expireDate", { length: 10 }),
   scheduleId: int("scheduleId"), // 스케줄 관리에 함께 올린 일정(2027년 이후 사용 기록)

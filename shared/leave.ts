@@ -128,25 +128,34 @@ export function annualEarns(emp: LeaveEmployeeLike, untilDate: string): Earn[] {
 
 type Pool = { date: string; total: number; used: number; expireDate: string | null; label: string };
 
-/** 사용분을 먼저 발생한 순서대로 차감. 사용일에 이미 소멸했거나 아직 발생 전인 발생분은 건너뛴다. */
-function applyFifo(pools: Pool[], uses: { date: string; days: number }[]) {
+/**
+ * 사용분을 먼저 발생한 순서대로 차감. 사용일에 이미 소멸했거나 아직 발생 전인 발생분은 건너뛴다.
+ * lenient=true면, 그래도 모자란 사용분은 "발생일이 사용일보다 늦은" 발생분에서 한 번 더 차감한다
+ * (직접 입력한 발생일이 어긋난 경우를 위해). 그렇게 가져온 양은 early로 알려 준다.
+ */
+function applyFifo(pools: Pool[], uses: { date: string; days: number }[], lenient: boolean) {
   const sorted = [...uses].sort((a, b) => a.date.localeCompare(b.date));
   let overdraft = 0;
+  let early = 0;
   for (const u of sorted) {
     let rem = u.days;
-    for (const p of pools) {
-      if (rem <= 0) break;
-      if (p.date > u.date) continue;
-      if (p.expireDate && p.expireDate < u.date) continue;
-      const avail = r3(p.total - p.used);
-      if (avail <= 0) continue;
-      const d = Math.min(avail, rem);
-      p.used = r3(p.used + d);
-      rem = r3(rem - d);
+    for (const pass of lenient ? [0, 1] : [0]) {
+      for (const p of pools) {
+        if (rem <= 0) break;
+        if (pass === 0 && p.date > u.date) continue;
+        if (pass === 1 && p.date <= u.date) continue;
+        if (p.expireDate && p.expireDate < u.date) continue;
+        const avail = r3(p.total - p.used);
+        if (avail <= 0) continue;
+        const d = Math.min(avail, rem);
+        p.used = r3(p.used + d);
+        rem = r3(rem - d);
+        if (pass === 1) early = r3(early + d);
+      }
     }
     if (rem > 0) overdraft = r3(overdraft + rem);
   }
-  return overdraft;
+  return { overdraft, early };
 }
 
 export type CategorySummary = {
@@ -156,6 +165,7 @@ export type CategorySummary = {
   expired: number; // 쓰지 못하고 소멸한 일수
   remain: number; // 지금 쓸 수 있는 잔여
   overdraft: number; // 잔여보다 많이 기록된 사용분
+  early: number; // 발생일보다 먼저 쓴 것으로 기록된 일수(발생일 확인 필요)
   expiringSoon: { expireDate: string; days: number }[]; // 90일 이내 소멸 예정
   events: LeaveEvent[];
 };
@@ -166,12 +176,12 @@ function addDays(dateStr: string, n: number): string {
   return ds(t.getFullYear(), t.getMonth() + 1, t.getDate());
 }
 
-function build(category: LeaveCategory, earns: Earn[], uses: LeaveRecordLike[], today: string, withExpire: boolean): CategorySummary {
+function build(category: LeaveCategory, earns: Earn[], uses: LeaveRecordLike[], today: string, withExpire: boolean, lenient = false): CategorySummary {
   const pools: Pool[] = [...earns]
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((e) => ({ date: e.date, total: e.amount, used: 0, expireDate: e.expireDate, label: e.label }));
   const useList = uses.map((u) => ({ date: u.recordDate, days: u.days }));
-  const overdraft = applyFifo(pools, useList);
+  const { overdraft, early } = applyFifo(pools, useList, lenient);
 
   const warn = addDays(today, 90);
   let earned = 0;
@@ -208,7 +218,7 @@ function build(category: LeaveCategory, earns: Earn[], uses: LeaveRecordLike[], 
     run = r3(run + e.amount);
     return { ...e, balance: run };
   });
-  return { category, earned, used, expired, remain: Math.max(0, remain - 0), overdraft, expiringSoon, events };
+  return { category, earned, used, expired, remain: Math.max(0, remain - 0), overdraft, early, expiringSoon, events };
 }
 
 export type LeaveSummary = {
@@ -233,7 +243,7 @@ export function summarizeLeave(emp: LeaveEmployeeLike, records: LeaveRecordLike[
       expireDate: o.expireDate || null,
       label: `${CATEGORY_LABEL[o.category]} 발생${o.reason ? ` (${o.reason})` : ""} (+${o.days}일)`,
     }));
-    return build(cat, e, records.filter((r) => r.kind === "use" && cats.includes(r.category)), today, true);
+    return build(cat, e, records.filter((r) => r.kind === "use" && cats.includes(r.category)), today, true, true);
   };
   return {
     main,
