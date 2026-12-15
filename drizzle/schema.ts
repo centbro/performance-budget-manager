@@ -521,6 +521,7 @@ export const leaveRecords = mysqlTable("leave_records", {
   days: decimal("days", { precision: 6, scale: 2 }).notNull(),
   reason: varchar("reason", { length: 200 }).notNull().default(""),
   expireDate: varchar("expireDate", { length: 10 }),
+  scheduleId: int("scheduleId"), // 스케줄 관리에 함께 올린 일정(2027년 이후 사용 기록)
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 export type LeaveRecord = typeof leaveRecords.$inferSelect;

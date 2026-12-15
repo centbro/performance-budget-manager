@@ -109,3 +109,6 @@ export function workingSegments(start: string, end: string, workDays: number[]) 
   if (cur) segments.push(cur);
   return { segments, total, excluded, workdays: total - excluded };
 }
+
+/** 연차·휴가처럼 쉬는 날(공휴일·휴무 요일)을 빼고 표시해야 하는 일정 제목인지 */
+export const isLeaveTitle = (title: string) => /(연차|휴가|반차|병가|연가|휴직|대휴|대체휴무)/.test(title);

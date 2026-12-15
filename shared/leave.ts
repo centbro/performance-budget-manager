@@ -245,3 +245,17 @@ export function summarizeLeave(emp: LeaveEmployeeLike, records: LeaveRecordLike[
 
 /** 일수 표기: 1 → "1일", 0.5 → "0.5일" */
 export const fmtDays = (n: number) => `${Number.isInteger(n) ? n : r3(n)}일`;
+
+/** 이 날짜부터의 휴가 사용 기록은 스케줄 관리에도 자동으로 올린다 */
+export const LEAVE_SCHEDULE_FROM = "2027-01-01";
+
+/** 스케줄에 표시할 제목: "박선근 연차", "박선근 연차 반차", "박선근 대체휴무 0.25일" */
+export function leaveScheduleTitle(name: string, category: LeaveCategory, days: number, reason: string): string {
+  const label =
+    category === "annual" || category === "monthly" ? "연차"
+    : category === "replace" || category === "comp" ? "대체휴무"
+    : category === "longterm" ? "장기근속휴가"
+    : reason && /병가|출산/.test(reason) ? reason.slice(0, 20) : "기타휴가";
+  const amount = days === 0.5 ? "반차" : Number.isInteger(days) ? "" : fmtDays(days);
+  return [name, label, amount].filter(Boolean).join(" ").slice(0, 200);
+}

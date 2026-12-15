@@ -306,6 +306,7 @@ CREATE TABLE IF NOT EXISTS \`leave_records\` (
   \`days\` decimal(6,2) NOT NULL,
   \`reason\` varchar(200) NOT NULL DEFAULT '',
   \`expireDate\` varchar(10) NULL,
+  \`scheduleId\` int NULL,
   \`createdAt\` timestamp NOT NULL DEFAULT (now()),
   PRIMARY KEY (\`id\`),
   KEY \`leave_records_employeeId_idx\` (\`employeeId\`)
@@ -496,6 +497,7 @@ export async function autoCreateTables() {
     // 기존 DB에 컬럼 추가(이미 있으면 무시)
     for (const col of [
       "ALTER TABLE aggregate_records ADD COLUMN unknown int NOT NULL DEFAULT 0",
+      "ALTER TABLE leave_records ADD COLUMN scheduleId int NULL",
       "ALTER TABLE participants ADD COLUMN nationality varchar(100) NULL",
       "ALTER TABLE participants ADD COLUMN phone varchar(30) NULL",
       "ALTER TABLE participants ADD COLUMN visaType varchar(50) NULL",

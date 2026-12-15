@@ -28,7 +28,7 @@ function EmployeeDialog({ open, emp, onClose }: { open: boolean; emp: Emp | null
   const [joinDate, setJoinDate] = useState(emp?.joinDate ?? "");
   const [contractEnd, setContractEnd] = useState(emp?.contractEnd ?? "");
   const [leaveType, setLeaveType] = useState<LeaveType>((emp?.leaveType as LeaveType) ?? "annual");
-  const done = () => { utils.leave.overview.invalidate(); onClose(); };
+  const done = () => { { utils.leave.overview.invalidate(); utils.schedules.invalidate(); }; onClose(); };
   const onError = () => toast.error("저장하지 못했습니다. 입력을 확인해 주세요.");
   const addMut = trpc.leave.addEmployee.useMutation({ onSuccess: () => { toast.success("직원을 등록했습니다."); done(); }, onError });
   const updMut = trpc.leave.updateEmployee.useMutation({ onSuccess: done, onError });
@@ -86,7 +86,7 @@ function UseDialog({ open, emp, mainCat, onClose }: { open: boolean; emp: Emp; m
   const range = end && end > start ? end : start;
   const plan = useMemo(() => workingSegments(start, range, workDays), [start, range, workDays]);
   const mut = trpc.leave.addRecords.useMutation({
-    onSuccess: () => { utils.leave.overview.invalidate(); toast.success("휴가 사용을 등록했습니다."); onClose(); },
+    onSuccess: () => { { utils.leave.overview.invalidate(); utils.schedules.invalidate(); }; toast.success(start >= "2027-01-01" ? "휴가 사용을 등록했습니다. 스케줄 관리에도 올렸어요." : "휴가 사용을 등록했습니다."); onClose(); },
     onError: () => toast.error("저장하지 못했습니다."),
   });
   const submit = () => {
@@ -95,7 +95,7 @@ function UseDialog({ open, emp, mainCat, onClose }: { open: boolean; emp: Emp; m
     const rows = half
       ? [{ kind: "use" as const, category, recordDate: start, days: 0.5, reason: reason || "반차", expireDate: null }]
       : plan.segments.map((s) => ({
-          kind: "use" as const, category, recordDate: s.start, days: s.days,
+          kind: "use" as const, category, recordDate: s.start, endDate: s.end, days: s.days,
           reason: [reason, s.end !== s.start ? `${s.start.slice(5)}~${s.end.slice(5)}` : ""].filter(Boolean).join(" · "),
           expireDate: null,
         }));
@@ -150,7 +150,7 @@ function OccurDialog({ open, emp, onClose }: { open: boolean; emp: Emp; onClose:
   const [expire, setExpire] = useState("");
   const [reason, setReason] = useState("");
   const mut = trpc.leave.addRecords.useMutation({
-    onSuccess: () => { utils.leave.overview.invalidate(); toast.success("발생 내역을 등록했습니다."); onClose(); },
+    onSuccess: () => { { utils.leave.overview.invalidate(); utils.schedules.invalidate(); }; toast.success("발생 내역을 등록했습니다."); onClose(); },
     onError: () => toast.error("저장하지 못했습니다."),
   });
   const submit = () => {
@@ -221,7 +221,7 @@ function ImportDialog({ emp, mainCat, existing, onClose }: { emp: Emp; mainCat: 
     return parsed.rows.filter((r) => !have.has(`${r.kind}|${r.category}|${r.recordDate}|${r.days}`));
   }, [parsed, existing, emp.id, replaceUses]);
   const mut = trpc.leave.addRecords.useMutation({
-    onSuccess: () => { utils.leave.overview.invalidate(); toast.success(`${fresh.length}건을 넣었습니다.`); onClose(); },
+    onSuccess: () => { { utils.leave.overview.invalidate(); utils.schedules.invalidate(); }; toast.success(`${fresh.length}건을 넣었습니다.`); onClose(); },
     onError: () => toast.error("저장하지 못했습니다."),
   });
   const cnt = (f: (r: { kind: string; category: string }) => boolean) => fresh.filter(f).length;
@@ -301,8 +301,8 @@ export default function LeavePage() {
     return m;
   }, [employees, records, today]);
 
-  const delRec = trpc.leave.deleteRecord.useMutation({ onSuccess: () => utils.leave.overview.invalidate(), onError: () => toast.error("삭제하지 못했습니다.") });
-  const delEmp = trpc.leave.deleteEmployee.useMutation({ onSuccess: () => { setSelId(null); utils.leave.overview.invalidate(); }, onError: () => toast.error("삭제하지 못했습니다.") });
+  const delRec = trpc.leave.deleteRecord.useMutation({ onSuccess: () => { utils.leave.overview.invalidate(); utils.schedules.invalidate(); }, onError: () => toast.error("삭제하지 못했습니다.") });
+  const delEmp = trpc.leave.deleteEmployee.useMutation({ onSuccess: () => { setSelId(null); { utils.leave.overview.invalidate(); utils.schedules.invalidate(); }; }, onError: () => toast.error("삭제하지 못했습니다.") });
 
   const cur = sel_ ? summaries.get(sel_.id) : null;
   const mainCat: LeaveCategory = sel_?.leaveType === "annual" ? "annual" : "monthly";

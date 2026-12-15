@@ -132,3 +132,21 @@ describe("사용 목록 붙여넣기", () => {
     expect(r.rows[0]).toMatchObject({ category: "other", days: 1, reason: "자녀 방학" });
   });
 });
+
+import { LEAVE_SCHEDULE_FROM, leaveScheduleTitle } from "../shared/leave";
+import { isLeaveTitle } from "../shared/holidays";
+describe("스케줄 연동 제목", () => {
+  it("제목 만들기", () => {
+    expect(leaveScheduleTitle("박선근", "annual", 1, "")).toBe("박선근 연차");
+    expect(leaveScheduleTitle("박선근", "annual", 0.5, "")).toBe("박선근 연차 반차");
+    expect(leaveScheduleTitle("박선근", "annual", 0.625, "")).toBe("박선근 연차 0.625일");
+    expect(leaveScheduleTitle("박선근", "replace", 1, "")).toBe("박선근 대체휴무");
+    expect(leaveScheduleTitle("박선근", "other", 1, "병가")).toBe("박선근 병가");
+    expect(leaveScheduleTitle("박선근", "other", 1, "자녀 방학")).toBe("박선근 기타휴가");
+    expect(LEAVE_SCHEDULE_FROM).toBe("2027-01-01");
+  });
+  it("연차·휴가 제목은 쉬는 날 제외 대상", () => {
+    expect(["박선근 장기 휴가", "연차", "대휴 2일", "출산휴가"].every(isLeaveTitle)).toBe(true);
+    expect(isLeaveTitle("명랑운동회")).toBe(false);
+  });
+});

@@ -507,15 +507,17 @@ const leaveRouter = router({
         kind: z.enum(["use", "occur"]),
         category: z.enum(["monthly", "annual", "replace", "comp", "longterm", "other"]),
         recordDate: dateSchema,
+        endDate: dateSchema.optional(),
         days: z.number().positive().max(366),
         reason: z.string().trim().max(200).default(""),
         expireDate: dateSchema.nullable().default(null),
       })).min(1).max(500),
     }))
     .mutation(async ({ ctx, input }) => {
-      if (!(await getLeaveEmployee(ctx.user.id, input.employeeId))) throw new TRPCError({ code: "NOT_FOUND", message: "직원을 찾을 수 없습니다." });
+      const emp = await getLeaveEmployee(ctx.user.id, input.employeeId);
+      if (!emp) throw new TRPCError({ code: "NOT_FOUND", message: "직원을 찾을 수 없습니다." });
       if (input.replaceUses) await deleteLeaveUses(ctx.user.id, input.employeeId);
-      await addLeaveRecords(ctx.user.id, input.employeeId, input.rows);
+      await addLeaveRecords(ctx.user.id, { id: emp.id, name: emp.name }, input.rows);
       return { ok: true };
     }),
   deleteRecord: protectedProcedure
