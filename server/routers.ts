@@ -131,6 +131,7 @@ import { invokeLLM, llmFailureMessage } from "./_core/llm";
 import { isOwnedProject } from "./projectAccess";
 import { resolveEvaluationPeriod } from "./evaluationPeriod";
 import { simpleLLM } from "./simpleLlm";
+import { buildLeaveChatPrompt, parseLeaveChatItems } from "./leaveChat";
 import { createLinkCode, getLinkByUser, unlinkUser } from "./telegramDb";
 import { getBotUsername, notifyNewSignup, telegramEnabled } from "./telegramBot";
 import { buildStyleBlock } from "./orgStyle";
@@ -519,6 +520,17 @@ const leaveRouter = router({
       if (input.replaceUses) await deleteLeaveUses(ctx.user.id, input.employeeId);
       await addLeaveRecords(ctx.user.id, { id: emp.id, name: emp.name }, input.rows);
       return { ok: true };
+    }),
+  /** 대화체 문장 → 휴가 기록 목록(미리보기용, 저장하지 않음) */
+  parseChat: aiProcedure("schedule")
+    .input(z.object({ employeeId: z.number(), text: z.string().min(1).max(4000) }))
+    .mutation(async ({ ctx, input }) => {
+      const emp = await getLeaveEmployee(ctx.user.id, input.employeeId);
+      if (!emp) throw new TRPCError({ code: "NOT_FOUND", message: "직원을 찾을 수 없습니다." });
+      const { system, user } = buildLeaveChatPrompt(input.text, todayKst(), emp.name);
+      const items = parseLeaveChatItems(await simpleLLM(system, user, true, 4000));
+      if (items.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "날짜가 있는 휴가 기록을 찾지 못했습니다. 날짜와 일수(예: 12월 1일 출산휴가 3일)를 함께 적어 주세요." });
+      return { items };
     }),
   deleteRecord: protectedProcedure
     .input(z.object({ id: z.number() }))

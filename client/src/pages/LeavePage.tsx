@@ -258,8 +258,81 @@ function ImportDialog({ emp, mainCat, existing, onClose }: { emp: Emp; mainCat: 
   );
 }
 
+type ChatItem = { kind: "use" | "occur"; category: "main" | "replace" | "longterm" | "other"; startDate: string; endDate: string; days: number | null; reason: string; expireDate: string | null };
+
+/** 말하듯이 적으면 휴가 기록으로 정리해 미리 보여 주고, 확인하면 반영 */
+function ChatDialog({ emp, mainCat, onClose }: { emp: Emp; mainCat: LeaveCategory; onClose: () => void }) {
+  const utils = trpc.useUtils();
+  const { data: workData } = trpc.localAuth.workDays.useQuery();
+  const workDays = workData?.days ?? DEFAULT_WORK_DAYS;
+  const [text, setText] = useState("");
+  const [items, setItems] = useState<ChatItem[]>([]);
+  const parse = trpc.leave.parseChat.useMutation({
+    onSuccess: (d) => setItems(d.items as ChatItem[]),
+    onError: (e) => toast.error(e.message || "정리하지 못했습니다."),
+  });
+  const add = trpc.leave.addRecords.useMutation({
+    onSuccess: () => { utils.leave.overview.invalidate(); utils.schedules.invalidate(); toast.success("반영했습니다."); onClose(); },
+    onError: () => toast.error("저장하지 못했습니다."),
+  });
+  const catOf = (c: ChatItem["category"]): LeaveCategory => (c === "main" ? mainCat : c);
+  type OutRow = { kind: "use" | "occur"; category: LeaveCategory; recordDate: string; endDate?: string; days: number; reason: string; expireDate: string | null };
+  const rowsOf = (it: ChatItem): OutRow[] => {
+    const category = catOf(it.category);
+    if (it.kind === "occur") return [{ kind: "occur" as const, category, recordDate: it.startDate, days: it.days ?? 1, reason: it.reason, expireDate: it.expireDate }];
+    if (it.days !== null) return [{ kind: "use" as const, category, recordDate: it.startDate, endDate: it.endDate > it.startDate ? it.endDate : undefined, days: it.days, reason: it.reason, expireDate: null }];
+    return workingSegments(it.startDate, it.endDate, workDays).segments.map((g) => ({
+      kind: "use" as const, category, recordDate: g.start, endDate: g.end, days: g.days,
+      reason: [it.reason, g.end !== g.start ? `${g.start.slice(5)}~${g.end.slice(5)}` : ""].filter(Boolean).join(" · "), expireDate: null,
+    }));
+  };
+  const rows = items.flatMap(rowsOf);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{emp.name} · 채팅으로 휴가 입력</DialogTitle>
+          <DialogDescription>말하듯이 적으면 휴가 기록으로 정리해 드립니다. 확인한 뒤 반영돼요.</DialogDescription>
+        </DialogHeader>
+        <Textarea value={text} onChange={(e) => setText(e.target.value)} className="min-h-[110px] text-sm"
+          placeholder={"예) 12월 1일 출산휴가 하루 썼어\n기타휴가 출산 20일 발생 11월 30일, 기한 없음\n연차 3시간 11월 20일 사용\n대체휴무 1일 발생 10월 5일 (개천절)"} />
+        <Button onClick={() => text.trim() ? parse.mutate({ employeeId: emp.id, text: text.trim() }) : toast.error("내용을 적어 주세요.")} disabled={parse.isPending}>
+          {parse.isPending ? "정리 중…" : "기록으로 정리"}
+        </Button>
+        {items.length > 0 && (
+          <div className="space-y-1.5 border-t pt-3">
+            <p className="text-xs text-muted-foreground">이렇게 반영됩니다. 틀린 줄은 지우고 다시 적어도 돼요.</p>
+            {items.map((it, i) => {
+              const rs = rowsOf(it);
+              const total = r3(rs.reduce((n, r) => n + r.days, 0));
+              return (
+                <div key={i} className="flex items-center gap-2 text-sm border rounded-md px-2.5 py-1.5">
+                  <span className={`text-xs px-1.5 py-0.5 rounded ${it.kind === "occur" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>{it.kind === "occur" ? "발생" : "사용"}</span>
+                  <span className="shrink-0">{CATEGORY_LABEL[catOf(it.category)]}</span>
+                  <span className="flex-1 min-w-0 truncate text-muted-foreground">
+                    {it.startDate}{it.endDate !== it.startDate ? `~${it.endDate.slice(5)}` : ""} · {fmtDays(total)}{it.reason ? ` · ${it.reason}` : ""}{it.expireDate ? ` · ${it.expireDate}까지` : ""}
+                  </span>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 className="w-3.5 h-3.5" /></Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>닫기</Button>
+          <Button disabled={rows.length === 0 || add.isPending} onClick={() => add.mutate({ employeeId: emp.id, rows })}>{rows.length}건 반영</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Stat({ title, s, year, curYear, hint }: { title: string; s: CategorySummary; year: number; curYear: number; hint?: string }) {
   const sumIn = (t: "earn" | "use") => r3(s.events.filter((e) => e.type === t && e.date.startsWith(String(year))).reduce((n, e) => n + Math.abs(e.amount), 0));
+  // 만료 안내는 보고 있는 해에 만료된 것만 (지난해 이전 소멸분은 숨김)
+  const expiredNow = s.events.filter((e) => e.type === "expire" && e.expireDate?.startsWith(String(year)));
+  const expiredDays = r3(expiredNow.reduce((n, e) => n + Math.abs(e.amount), 0));
+  const expiredDate = expiredNow.map((e) => e.expireDate).sort()[0];
   const label = year === curYear ? "남음" : year < curYear ? "연말 기준" : "연말 예상";
   return (
     <Card>
@@ -268,7 +341,7 @@ function Stat({ title, s, year, curYear, hint }: { title: string; s: CategorySum
         <p className="text-2xl font-bold mt-1">{fmtDays(s.remain)}<span className="ml-1 text-xs font-normal text-muted-foreground">{label}</span></p>
         <p className="text-xs text-muted-foreground mt-1">{year}년 발생 {fmtDays(sumIn("earn"))} · 사용 {fmtDays(sumIn("use"))}</p>
         {year === curYear && s.overdraft > 0 && <p className="text-xs text-red-600 mt-1">발생한 일수보다 {fmtDays(s.overdraft)} 더 사용했습니다</p>}
-        {year === curYear && s.expired > 0 && <p className="text-xs text-amber-700 mt-1">만료일이 지나 쓰지 못한 {fmtDays(s.expired)}가 있어요</p>}
+        {expiredDays > 0 && <p className="text-xs text-amber-700 mt-1">만료일이 지나 쓰지 못한 {fmtDays(expiredDays)}가 있어요{expiredDate ? ` (${expiredDate} 만료)` : ""}</p>}
         {year === curYear && s.early > 0 && <p className="text-xs text-amber-700 mt-1">발생일보다 먼저 쓴 {fmtDays(s.early)}가 있어요 (발생일 확인)</p>}
         {hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>}
       </CardContent>
@@ -369,6 +442,7 @@ export default function LeavePage() {
   const [useDlg, setUseDlg] = useState(false);
   const [occurDlg, setOccurDlg] = useState(false);
   const [importDlg, setImportDlg] = useState(false);
+  const [chatDlg, setChatDlg] = useState(false);
   const today = todayStr();
 
   const sel_ = employees.find((e) => e.id === selId) ?? employees[0] ?? null;
@@ -456,7 +530,7 @@ export default function LeavePage() {
                 <div className="flex gap-1.5">
                   <Button size="sm" onClick={() => setUseDlg(true)}><Plus className="w-3.5 h-3.5 mr-1" />휴가 사용</Button>
                   <Button size="sm" variant="outline" onClick={() => setOccurDlg(true)}>휴가 발생 등록</Button>
-                  <Button size="sm" variant="outline" onClick={() => setImportDlg(true)}>표 붙여넣기</Button>
+                  <Button size="sm" variant="outline" onClick={() => setChatDlg(true)}>채팅으로 입력</Button>
                   <Button size="icon" variant="ghost" className="h-8 w-8" title="직원 정보 수정" onClick={() => setEmpDlg({ open: true, emp: sel_ })}><Pencil className="w-3.5 h-3.5" /></Button>
                   <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" title="직원 삭제"
                     onClick={() => { if (window.confirm(`${sel_.name} 직원과 모든 휴가 기록을 삭제할까요? 되돌릴 수 없습니다.`)) delEmp.mutate({ id: sel_.id }); }}><Trash2 className="w-3.5 h-3.5" /></Button>
@@ -505,6 +579,7 @@ export default function LeavePage() {
 
       {empDlg.open && <EmployeeDialog open emp={empDlg.emp} onClose={() => setEmpDlg({ open: false, emp: null })} />}
       {useDlg && sel_ && <UseDialog open emp={sel_} mainCat={mainCat} onClose={() => setUseDlg(false)} />}
+      {chatDlg && sel_ && <ChatDialog emp={sel_} mainCat={mainCat} onClose={() => setChatDlg(false)} />}
       {importDlg && sel_ && <ImportDialog emp={sel_} mainCat={mainCat} existing={records} onClose={() => setImportDlg(false)} />}
       {occurDlg && sel_ && <OccurDialog open emp={sel_} onClose={() => setOccurDlg(false)} />}
     </div>

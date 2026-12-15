@@ -177,3 +177,18 @@ describe("발생일이 어긋난 경우", () => {
     expect(s.main!.used).toBe(0.375);
   });
 });
+
+describe("휴가 채팅 입력 파싱", () => {
+  it("발생은 일수 필수, 사용은 기간만 있으면 days null", async () => {
+    const { parseLeaveChatItems } = await import("./leaveChat");
+    const items = parseLeaveChatItems(JSON.stringify({ items: [
+      { kind: "occur", category: "other", startDate: "2026-11-30", endDate: "2026-11-30", days: 20, reason: "출산휴가", expireDate: null },
+      { kind: "occur", category: "other", startDate: "2026-11-30", days: null },
+      { kind: "use", category: "main", startDate: "2026-12-20", endDate: "2026-12-22", days: null, reason: "" },
+      { kind: "use", category: "main", startDate: "2026-11-20", endDate: "2026-11-20", days: 0.375, reason: "개인" },
+    ] }));
+    expect(items.length).toBe(3);
+    expect(items[1].days).toBeNull();
+    expect(items[2].days).toBe(0.375);
+  });
+});

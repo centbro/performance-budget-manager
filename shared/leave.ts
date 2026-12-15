@@ -42,6 +42,7 @@ export type LeaveEvent = {
   amount: number; // earn +, use -, expire -
   balance: number;
   recordId?: number;
+  expireDate?: string; // 소멸 이벤트: 원래 만료일
 };
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -207,7 +208,7 @@ function build(category: LeaveCategory, earns: Earn[], uses: LeaveRecordLike[], 
     for (const p of pools) {
       if (p.expireDate && p.expireDate < today) {
         const left = r3(p.total - p.used);
-        if (left > 0) raw.push({ date: addDays(p.expireDate, 1), type: "expire", label: "기간 만료 소멸", amount: -left });
+        if (left > 0) raw.push({ date: addDays(p.expireDate, 1), type: "expire", label: "기간 만료 소멸", amount: -left, expireDate: p.expireDate });
       }
     }
   }
