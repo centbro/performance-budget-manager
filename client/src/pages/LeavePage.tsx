@@ -267,6 +267,7 @@ function ChatDialog({ emp, mainCat, onClose }: { emp: Emp; mainCat: LeaveCategor
   const workDays = workData?.days ?? DEFAULT_WORK_DAYS;
   const [text, setText] = useState("");
   const [items, setItems] = useState<ChatItem[]>([]);
+  const [replaceUses, setReplaceUses] = useState(false);
   const parse = trpc.leave.parseChat.useMutation({
     onSuccess: (d) => setItems(d.items as ChatItem[]),
     onError: (e) => toast.error(e.message || "정리하지 못했습니다."),
@@ -318,9 +319,13 @@ function ChatDialog({ emp, mainCat, onClose }: { emp: Emp; mainCat: LeaveCategor
             })}
           </div>
         )}
+        <label className="flex items-start gap-2 text-xs text-muted-foreground">
+          <input type="checkbox" className="mt-0.5" checked={replaceUses} onChange={(e) => setReplaceUses(e.target.checked)} />
+          <span>이 직원의 기존 사용 기록을 모두 지우고 이 내용으로 바꾸기 (발생 기록은 유지). 예전에 반올림되어 저장된 값을 다시 넣을 때 쓰세요.</span>
+        </label>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>닫기</Button>
-          <Button disabled={rows.length === 0 || add.isPending} onClick={() => add.mutate({ employeeId: emp.id, rows })}>{rows.length}건 반영</Button>
+          <Button disabled={rows.length === 0 || add.isPending} onClick={() => { if (!replaceUses || window.confirm("기존 사용 기록을 모두 지우고 바꿉니다. 계속할까요?")) add.mutate({ employeeId: emp.id, rows, replaceUses }); }}>{rows.length}건 반영</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
