@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카드뉴스 자동 제작기</title>
+<meta name="claude:search" content="행사 설명과 사진을 넣으면 인스타그램·페이스북용 카드뉴스 이미지를 자동으로 만들어 주는 도구입니다. 센터 로고를 한 번 저장하면 다음부터 자동으로 들어가고, 사진 속 얼굴을 기기 안에서 찾아 모자이크나 흐림으로 가릴 수 있습니다. 복지관·지역 센터 홍보용 카드뉴스 메이커, 미리캔버스·캔바와 비슷한 간단한 템플릿 편집기입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=Jua&family=Nanum+Pen+Script&family=Nanum+Myeongjo:wght@800&family=Inter+Tight:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#ffffff,#20252a);--ink:light-dark(#0d0f11,#eef1f4);--mute:light-dark(#56606a,#9aa5af);--line:light-dark(#b9c2ca,#353c43);--acc:#e8251a;--field:light-dark(#f3f5f7,#14181b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight","Pretendard Variable",Pretendard,sans-serif;letter-spacing:-.01em;margin:0}
+header{background:#0d0f11;color:#fff;padding:22px 20px 20px}
+header .in{max-width:1320px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(28px,4vw,44px);line-height:1.05}
+header p{margin:0;color:#b9c2ca;max-width:640px;font-size:15px}
+header p b{color:#fff}
+main{max-width:1320px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.view{position:static!important;order:-1}}
+.ctrl{display:grid;gap:12px}
+section,details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+details>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"열기";font-size:13px;color:var(--mute)}details[open]>summary::after{content:"접기"}
+h2{font-size:19px;display:flex;gap:10px;align-items:center}
+h2 i{font-style:normal;background:var(--ink);color:var(--panel);width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font-size:14px}
+.sum{font-size:13px;color:var(--mute)}
+label{display:grid;gap:4px;font-size:14px;font-weight:600;margin-top:10px}
+input[type=text],textarea,select{font:inherit;font-size:16px;font-weight:400;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{resize:vertical}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--panel);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.hot{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+.report{margin-top:6px;padding:12px;border:1px dashed var(--line);border-radius:12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0;min-height:1em}
+.muted{color:var(--mute);font-size:14px;margin:6px 0 0}
+.logo{display:flex;gap:12px;align-items:center;margin-top:10px}
+#logoPrev{width:120px;height:64px;border:1px dashed var(--line);border-radius:10px;display:grid;place-items:center;background:repeating-conic-gradient(#0000 0 25%,#8881 0 50%) 0 0/14px 14px;font-size:12px;color:var(--mute)}
+#logoPrev img{max-width:110px;max-height:56px}
+.file{display:inline-grid;place-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-weight:700;margin:0}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+#swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sw{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+.sw.on{box-shadow:0 0 0 3px var(--ink)}
+.colorrow{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+input[type=color]{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--field)}
+.chk{display:flex;gap:8px;align-items:center;font-weight:500}
+.chk input{width:20px;height:20px}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;margin-top:10px}
+#drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+#thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px}
+.th{all:unset;cursor:pointer;display:grid;gap:2px;font-size:12px;border-radius:10px;padding:4px;border:2px solid transparent}
+.th.on{border-color:var(--acc)}
+.th canvas{width:100%;height:auto;border-radius:6px;display:block}
+.th b{font-size:13px}.th span{color:var(--mute)}
+.radios{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}
+.radios label{display:flex;gap:6px;align-items:center;margin:0;font-weight:500}
+.radios input{width:18px;height:18px}
+#editorBox{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+#editor{width:100%;height:auto;border-radius:8px;display:block;touch-action:none;cursor:pointer;background:#000}
+#addFace.on{background:#ffd400;border-color:#ffd400;color:#111}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.seg button{background:transparent;color:var(--ink);border-color:var(--line);font-weight:600}
+.themes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.themes button{all:unset;cursor:pointer;display:grid;gap:4px;text-align:center;font-size:13px;font-weight:600;padding:4px;border:2px solid transparent;border-radius:10px}
+.themes button canvas{width:100%;height:auto;border-radius:6px;display:block;background:#ccc}
+.themes button.on{border-color:var(--ink)}
+.themes button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.seg button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.cap span{font-size:13px;color:var(--mute)}
+.view{position:sticky;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.vhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.vhead h2{font-size:22px}
+#count{font-size:14px;color:var(--mute);font-weight:600}
+#cards{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:14px 2px 6px;outline:none}
+.card{flex:0 0 min(340px,78%);scroll-snap-align:start;margin:0}
+.card canvas{width:100%;height:auto;display:block;border-radius:6px;box-shadow:0 6px 24px #0003;cursor:grab;touch-action:pan-y}
+.card canvas.grab{cursor:grabbing}
+.card figcaption{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;font-size:14px}
+.zoom{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;font-size:13px}
+.zoom input{width:90px;accent-color:var(--acc)}
+.save1{min-height:36px;padding:0 10px;font-size:13px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+#checks{display:grid;gap:6px;margin-top:8px}
+#checks label{margin:0}
+#sampleTag{display:inline-block;font-size:12px;font-weight:700;background:#ffd400;color:#111;border-radius:6px;padding:2px 8px}
+#fallback{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+#fallbackImgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:8px}
+#fallbackImgs img{width:100%;border-radius:6px}
+.big{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tabs{max-width:1320px;margin:0 auto;padding:12px 16px 0;display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{background:var(--panel);color:var(--ink);border-color:var(--line);font-size:16px;padding:0 20px}
+.tabs button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+main[hidden]{display:none}
+button.sm{min-height:36px;padding:0 10px;font-size:13px}
+.nlev{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.nlevhead{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.nlevhead .sp{flex:1}
+.tag{display:inline-block;font-size:12px;font-weight:700;background:#ffd400;color:#111;border-radius:6px;padding:1px 7px}
+.nlpics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.nlpics:empty{display:none}
+.nlpic{display:grid;gap:4px;font-size:12px}
+.nlpic canvas{width:100%;height:auto;border-radius:6px;display:block;cursor:pointer}
+.nlpiccap{color:var(--mute)}
+#nlPreviewWrap{margin-top:12px;border-radius:10px;overflow:auto;max-height:78vh;border:1px solid var(--line);background:#eef0f3}
+#nlPreview{min-width:320px;color:#111;color-scheme:light}
+#nlSize{font-weight:600}#nlSize.warn{color:var(--acc)}
+#nlSrc{margin-top:10px;font-family:ui-monospace,Menlo,monospace;font-size:12px;height:160px}
+.steps{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.6}
+.steps li{margin:2px 0}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="errBar" role="alert" hidden style="position:sticky;top:0;z-index:50;background:#e8251a;color:#fff;padding:10px 16px;font-size:14px;line-height:1.5"></div>
+<script>
+{
+  const seen = new Set();
+  const show = m => {
+    if (!m || seen.has(m) || seen.size > 4) return; seen.add(m);
+    const b = document.getElementById('errBar'); if (!b) return;
+    b.hidden = false;
+    b.textContent = '문제가 생겼어요. 아래 문구를 의견 게시판에 남겨 주시면 고칠게요. ' + Array.from(seen).join(' | ');
+  };
+  window.addEventListener('error', e => {
+    const t = e.target;
+    if (t && t !== window && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) show('불러오기 실패: ' + (t.src || t.href || t.tagName));
+    else show((e.message || '오류') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', e => show('처리 안 된 오류: ' + (e.reason && (e.reason.message || e.reason) || '')));
+}
+</script>
+<header><div class="in">
+  <h1>카드뉴스 자동 제작기</h1>
+  <p>행사 내용과 사진을 넣으면 인스타·페북용 카드가 바로 나와요. <b>사진은 이 기기 밖으로 나가지 않고</b>, 로고는 한 번만 넣으면 다음에도 자동으로 들어가요.</p>
+</div></header>
+<nav class="tabs" id="modeTabs" role="tablist" aria-label="만들 것 고르기">
+  <button type="button" role="tab" data-mode="cards" class="on" aria-selected="true">카드뉴스</button>
+  <button type="button" role="tab" data-mode="nl" aria-selected="false">월간 소식지 (메일)</button>
+</nav>
+<main id="cardMode">
+<div class="ctrl">
+  <details id="centerBox">
+    <summary><h2><i>1</i>센터 설정</h2><span class="sum" id="centerSum"></span></summary>
+    <label>센터 이름 (마지막 장 아래에 들어가요)<input type="text" id="cName" placeholder="예: OO종합사회복지관"></label>
+    <label>인스타그램 계정<input type="text" id="cHandle" placeholder="예: our_center"></label>
+    <div class="logo"><div id="logoPrev"></div>
+      <div class="btns" style="margin:0"><label class="file">로고 올리기<input type="file" id="cLogo" accept="image/*"></label><button type="button" class="ghost" id="logoDel" hidden>지우기</button></div>
+    </div>
+    <p class="muted">배경이 투명한 PNG 로고가 가장 깔끔해요.</p>
+    <div class="row">
+      <label>로고 위치<select id="cLogoPos"><option value="tl">왼쪽 위</option><option value="tr">오른쪽 위</option><option value="bl">왼쪽 아래</option><option value="br">오른쪽 아래</option></select></label>
+      <label>로고 크기<input type="range" id="cLogoSize" min="60" max="160" step="5" style="accent-color:var(--acc);min-height:44px"></label>
+    </div>
+    <label>대표 색</label>
+    <div class="colorrow"><input type="color" id="cColor" aria-label="대표 색 고르기"><div id="swatches"></div></div>
+    <p class="note" id="centerNote">여기 적은 내용과 로고는 복지실무톡 계정에 저장돼요. 다른 컴퓨터에서 로그인해도 그대로 나와요.</p>
+  </details>
+
+  <section>
+    <h2><i>2</i>행사 정보</h2>
+    <div class="report">
+      <button type="button" class="ghost" id="reportBtn">결과보고서 파일로 채우기</button>
+      <input type="file" id="reportFile" accept=".hwp,.hwpx,.docx,.pdf,.txt,.md,text/plain,application/pdf" hidden>
+      <p class="note" id="reportNote">한글(HWP·HWPX), 워드(DOCX), PDF, 텍스트 파일을 넣으면 행사 정보와 카드 문구를 자동으로 써요. 전화번호·주민번호·이메일·금액은 보내기 전에 지워요.</p>
+    </div>
+    <label>행사 이름<input type="text" id="e_name"></label>
+    <div class="row"><label>날짜<input type="text" id="e_date"></label><label>장소<input type="text" id="e_place"></label></div>
+    <label>대상·인원<input type="text" id="e_who"></label>
+    <label>어떤 행사였나요? (메모처럼 편하게)<textarea id="e_desc" rows="4"></textarea></label>
+    <div class="btns"><button type="button" class="hot" id="genBtn">AI로 문구 만들기</button><button type="button" class="ghost" id="ruleBtn">기본 문구로 채우기</button></div>
+    <label class="chk"><input type="checkbox" id="aiPhotos" checked>사진도 보고 장마다 설명 쓰기 (얼굴을 가린 사진만 보내요)</label>
+    <label class="chk"><input type="checkbox" id="aiOrder" checked>올린 순서와 상관없이 내용에 맞게 사진 순서 정하기</label>
+    <p class="note" id="genNote">사진은 보내지 않고 글만 AI에게 보내요. 이용자 이름은 적지 않는 게 좋아요.</p>
+  </section>
+
+  <section>
+    <h2><i>3</i>사진과 얼굴 가리기</h2>
+    <div id="drop"><label class="file">사진 고르기<input type="file" id="photoIn" accept="image/*" multiple></label><p class="muted">여기에 끌어다 놓아도 돼요. 첫 사진이 표지가 돼요.</p></div>
+    <p class="note" id="photoNote"></p>
+    <div class="radios"><b style="font-size:14px">새 사진 얼굴</b><label><input type="radio" name="faceDefault" value="hide">모두 가리고 시작</label><label><input type="radio" name="faceDefault" value="show">모두 보이고 시작</label></div>
+    <div class="radios"><b style="font-size:14px">가리는 방식</b><label><input type="radio" name="faceStyle" value="mosaic">모자이크</label><label><input type="radio" name="faceStyle" value="blur">흐림</label></div>
+    <p class="note" id="faceStatus"></p>
+    <div id="thumbs"></div>
+    <div id="editorBox">
+      <p class="muted" style="margin:0 0 8px"><b id="editorName"></b> · 얼굴 상자를 누르면 <b style="color:var(--acc)">가림</b>과 <b style="color:#1fae63">공개</b>가 바뀌어요. 공개 동의한 분만 공개로 바꿔 주세요.</p>
+      <canvas id="editor" width="10" height="10"></canvas>
+      <div class="btns"><button type="button" class="ghost" id="addFace">얼굴 직접 추가</button><button type="button" class="ghost" id="hideAll">이 사진 전부 가림</button><button type="button" class="ghost" id="showAll">전부 공개</button></div>
+      <div class="btns" style="margin-top:6px"><button type="button" class="ghost" id="moveL" aria-label="앞으로">앞으로</button><button type="button" class="ghost" id="moveR" aria-label="뒤로">뒤로</button><button type="button" class="ghost" id="delPhoto">사진 빼기</button></div>
+      <p class="hint">직접 추가는 놓친 얼굴 위를 끌어서 상자를 그리면 돼요. 직접 그린 상자는 한 번 더 누르면 지워져요.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><i>4</i>디자인</h2>
+    <label>크기</label><div class="seg" id="segSize"></div>
+    <label>테마 <span class="sum">고르면 어울리는 글꼴도 같이 바뀌어요</span></label><div class="themes" id="segTpl"></div>
+    <label>제목 글꼴</label><div class="seg" id="segFont"></div>
+  </section>
+
+  <section>
+    <h2><i>5</i>문구 고치기</h2>
+    <label>표지 제목 (줄바꿈하면 마지막 줄이 강조돼요)<textarea id="t_coverTitle" rows="2"></textarea></label>
+    <label>표지 작은 글<input type="text" id="t_coverSub"></label>
+    <div id="capList"></div>
+    <label>마지막 장 제목<input type="text" id="t_endTitle"></label>
+    <label>마지막 장 본문<textarea id="t_endBody" rows="2"></textarea></label>
+    <label>게시물 본문 (인스타·페북에 붙여 넣기)<textarea id="t_insta" rows="6"></textarea></label>
+    <div class="btns"><button type="button" class="ghost" id="copyInsta">본문 복사</button></div>
+    <p class="note" id="copyNote"></p>
+  </section>
+</div>
+
+<section class="view" aria-label="카드 미리보기">
+  <div class="vhead"><h2>미리보기 <span id="sampleTag">예시 사진·예시 문구</span></h2><span id="count"></span></div>
+  <p class="hint">사진을 끌면 보이는 부분을 옮길 수 있어요. 확대 막대로 크게 볼 수도 있어요.</p>
+  <div id="cards" tabindex="0"></div>
+  <div class="btns"><button type="button" class="ghost" id="prev" aria-label="이전 카드">이전</button><button type="button" class="ghost" id="next" aria-label="다음 카드">다음</button></div>
+  <h2 style="font-size:17px;margin-top:16px">올리기 전 확인</h2>
+  <div id="checks">
+    <label class="chk"><input type="checkbox">사진 촬영·게시 동의서를 받았어요</label>
+    <label class="chk"><input type="checkbox">만 14세 미만 아동은 보호자 동의를 받았어요</label>
+    <label class="chk"><input type="checkbox">동의하지 않은 분 얼굴은 모두 가렸어요</label>
+    <label class="chk"><input type="checkbox">이름·연락처·주소가 보이는 곳이 없어요 (명찰, 서류 포함)</label>
+  </div>
+  <div class="big"><button type="button" class="hot" id="saveAll">전체 저장 (ZIP)</button></div>
+  <p class="note" id="saveNote"></p>
+  <div id="fallback" hidden>
+    <p class="muted"><b>저장 창을 열 수 없어 이미지로 보여 드려요.</b> 휴대폰은 이미지를 길게 눌러, 컴퓨터는 오른쪽 클릭으로 저장하세요.</p>
+    <div id="fallbackImgs"></div>
+    <div class="btns"><button type="button" class="ghost" id="closeFb">닫기</button></div>
+  </div>
+</section>
+</main>
+<main id="nlMode" hidden>
+<div class="ctrl">
+  <section>
+    <h2><i>1</i>소식지 머리</h2>
+    <p class="muted" style="margin-top:8px">센터 이름·로고·대표 색은 카드뉴스 탭의 센터 설정을 같이 써요.</p>
+    <div class="row"><label>호수<input type="text" id="nl_issue" placeholder="예: 2026년 12월호"></label><label>소식지 제목<input type="text" id="nl_title"></label></div>
+    <label>인사말<textarea id="nl_greeting" rows="3"></textarea></label>
+  </section>
+  <section>
+    <h2><i>2</i>이달의 소식</h2>
+    <div class="btns"><button type="button" class="ghost" id="nlFromCards">카드뉴스에서 가져오기</button><button type="button" class="ghost" id="nlAdd">소식 하나 더</button><button type="button" class="hot" id="nlAi">AI로 글 다듬기</button></div>
+    <p class="note" id="nlAiNote">글만 AI에게 보내요. 사진은 보내지 않아요.</p>
+    <p class="note" id="nlNote">사진을 넣으면 얼굴을 찾아 자동으로 가려요. 얼굴 상자를 누르면 가림(빨강)과 공개(초록)가 바뀌어요.</p>
+    <div id="nlEvents"></div>
+  </section>
+  <section>
+    <h2><i>3</i>다가오는 일정</h2>
+    <label>한 줄에 하나씩, 날짜와 내용 사이에 | 를 넣어요<textarea id="nl_schedule" rows="4" placeholder="1월 10일(토) | 겨울 한국어 교실 개강"></textarea></label>
+  </section>
+  <section>
+    <h2><i>4</i>아래쪽 연락처</h2>
+    <label>주소<input type="text" id="nl_address"></label>
+    <div class="row"><label>대표 전화<input type="text" id="nl_phone"></label><label>대표 이메일<input type="text" id="nl_email"></label></div>
+    <label>홈페이지 (https로 시작하면 누를 수 있는 링크가 돼요)<input type="text" id="nl_web"></label>
+    <label>수신 거부 안내<input type="text" id="nl_optout"></label>
+  </section>
+  <section>
+    <h2><i>5</i>모양과 사진</h2>
+    <label>모양</label><div class="seg" id="nlStyle"></div>
+    <label>사진 넣는 방식</label><div class="seg" id="nlImg"></div>
+    <p class="note" id="nlImgHelp"></p>
+    <div id="nlQBox"><label>사진 화질</label><div class="seg" id="nlQ"></div></div>
+    <div id="nlLogoUrlBox" hidden><label>로고 웹 주소 (https로 시작)<input type="text" id="nl_logoUrl"></label></div>
+  </section>
+</div>
+<section class="view" aria-label="소식지 미리보기">
+  <div class="vhead"><h2>소식지 미리보기</h2><span id="nlSize" class="note" style="margin:0"></span></div>
+  <p class="note" id="nlSizeWarn"></p>
+  <div class="big">
+    <button type="button" class="hot" id="nlCopy">소식지 복사 (메일 본문에 붙여 넣기)</button>
+    <button type="button" class="ghost" id="nlCopySrc">HTML 소스 복사</button>
+    <button type="button" class="ghost" id="nlSaveHtml">HTML 파일 저장</button>
+    <button type="button" class="ghost" id="nlSavePics">사진만 따로 저장</button>
+  </div>
+  <p class="note" id="nlCopyNote"></p>
+  <textarea id="nlSrc" hidden readonly aria-label="HTML 소스"></textarea>
+  <details style="margin-top:10px;padding:12px">
+    <summary><b>네이버 메일로 보내는 법</b></summary>
+    <ol class="steps">
+      <li><b>쉬운 방법:</b> "소식지 복사"를 누르고 네이버 메일 쓰기 화면 본문에 붙여 넣어요.</li>
+      <li><b>모양이 깨질 때:</b> "HTML 소스 복사"를 누르고, 메일 쓰기 화면 오른쪽 아래의 <b>HTML</b>을 눌러 붙여 넣은 뒤 <b>Editor</b>로 돌아와요.</li>
+      <li>여러 사람에게 보낼 때는 받는 사람 주소가 서로 보이지 않게 숨은참조에 넣어 주세요.</li>
+      <li>처음에는 꼭 나에게 먼저 보내서 사진과 모양을 확인해 주세요.</li>
+    </ol>
+  </details>
+  <div id="nlPreviewWrap"><div id="nlPreview"></div></div>
+</section>
+</main>
+<script src="card.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="report.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" async></script>
+<script src="psk-bridge.js"></script>
+<script src="app.js"></script>
+<script src="newsletter.js"></script>
+</body>
+</html>

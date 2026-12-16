@@ -194,6 +194,15 @@ CREATE TABLE IF NOT EXISTS \`org_styles\` (
   UNIQUE KEY \`org_styles_userId_unique\` (\`userId\`)
 );
 
+CREATE TABLE IF NOT EXISTS \`card_news_centers\` (
+  \`id\` int AUTO_INCREMENT NOT NULL,
+  \`userId\` int NOT NULL,
+  \`centerJson\` mediumtext NOT NULL,
+  \`updatedAt\` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`card_news_centers_userId_unique\` (\`userId\`)
+);
+
 CREATE TABLE IF NOT EXISTS \`saved_ideas\` (
   \`id\` int AUTO_INCREMENT NOT NULL,
   \`userId\` int NOT NULL,

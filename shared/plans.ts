@@ -12,7 +12,7 @@ export const FAIR_USE_MONTHLY_CALLS = 800;
 export type AiFeatureKey =
   | "plan_chat" | "plan_generate" | "grant_review"
   | "ideas" | "idea_eval" | "doc" | "template_fill" | "template_upload"
-  | "case_record" | "promo" | "schedule" | "evaluation" | "result_report" | "translate" | "bot_chat" | "note_image" | "folder_summary" | "doc_chat" | "doc_chat_pick";
+  | "case_record" | "promo" | "schedule" | "evaluation" | "result_report" | "translate" | "bot_chat" | "note_image" | "folder_summary" | "doc_chat" | "doc_chat_pick" | "card_news";
 
 /** 요금 안내(프리미엄 전용 배너·요금제 비교표·가격)를 화면에 보일지. 다시 보이려면 true로. */
 export const SHOW_PRICING = false;
@@ -40,6 +40,7 @@ export const AI_FEATURES: Record<AiFeatureKey, Policy> = {
   folder_summary: { label: "폴더 문서 요약·정리", premiumOnly: false, monthly: { pro: 30 } },
   doc_chat: { label: "대화로 문서 자동 작성", premiumOnly: false, monthly: { pro: 40 } },
   doc_chat_pick: { label: "문서 작성용 참고 파일 고르기", premiumOnly: false, monthly: { pro: 100 } },
+  card_news: { label: "카드뉴스·소식지 문구", premiumOnly: false, monthly: { pro: 40 } },
 };
 
 export const BLOCK_PREFIX = "[이용제한] ";

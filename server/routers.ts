@@ -136,6 +136,8 @@ import { createLinkCode, getLinkByUser, unlinkUser } from "./telegramDb";
 import { getBotUsername, notifyNewSignup, telegramEnabled } from "./telegramBot";
 import { buildStyleBlock } from "./orgStyle";
 import { getOrgStyle, saveOrgStyle } from "./orgStyleDb";
+import { buildCardNewsMessages, MAX_AI_IMAGE_CHARS, MAX_AI_IMAGES, MAX_LOGO_CHARS } from "./cardNews";
+import { getCardCenter, saveCardCenter } from "./cardNewsDb";
 import { deleteSavedIdea, listSavedIdeas, saveIdea } from "./savedIdeas";
 import { NOTE_SYSTEM, buildNoteUser } from "./noteImage";
 import { FOLDER_SYSTEM, buildFolderUser } from "./folderSummary";
@@ -2354,6 +2356,36 @@ const styleRouter = router({
     .mutation(({ ctx, input }) => saveOrgStyle(ctx.user.id, input)),
 });
 
+/** 카드뉴스·소식지 제작기: 센터 로고는 계정마다 저장, 문구는 AI로. 사진 처리는 모두 브라우저에서 한다. */
+const cardNewsRouter = router({
+  getCenter: protectedProcedure.query(async ({ ctx }) => ({ center: await getCardCenter(ctx.user.id) })),
+  saveCenter: protectedProcedure
+    .input(z.object({
+      name: z.string().max(200).default(""),
+      color: z.string().max(20).default(""),
+      handle: z.string().max(200).default(""),
+      logoData: z.string().max(MAX_LOGO_CHARS).default(""),
+      logoPos: z.string().max(4).default("tl"),
+      logoSize: z.number().default(100),
+    }))
+    .mutation(async ({ ctx, input }) => ({ center: await saveCardCenter(ctx.user.id, input) })),
+  write: aiProcedure("card_news")
+    .input(z.object({
+      prompt: z.string().min(1).max(20000),
+      images: z.array(z.string().max(MAX_AI_IMAGE_CHARS)).max(MAX_AI_IMAGES).default([]),
+    }))
+    .mutation(async ({ input }) => {
+      try {
+        const res = await invokeLLM({ messages: buildCardNewsMessages(input.prompt, input.images), max_tokens: 3000, response_format: { type: "json_object" } });
+        const c = res.choices[0]?.message?.content;
+        return { text: typeof c === "string" ? c : "" };
+      } catch (e) {
+        console.error("[cardNews] LLM failed", e);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: llmFailureMessage(e) });
+      }
+    }),
+});
+
 const periodInput = z.object({
   parentId: z.number(),
   year: z.number().int().min(2000).max(2100),
@@ -2585,6 +2617,7 @@ export const appRouter = router({
   board: boardRouter,
   grantReview: grantReviewRouter,
   promo: promoRouter,
+  cardNews: cardNewsRouter,
   style: styleRouter,
   telegram: telegramRouter,
   reports: reportsRouter,

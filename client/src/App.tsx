@@ -17,6 +17,7 @@ import CaseSearchPage from "./pages/CaseSearchPage";
 import CaseRecordsPage from "./pages/CaseRecordsPage";
 import LecturerFeePage from "./pages/LecturerFeePage";
 import PromoPage from "./pages/PromoPage";
+import CardNewsPage from "./pages/CardNewsPage";
 import GrantReviewPage from "./pages/GrantReviewPage";
 import BoardPage from "./pages/BoardPage";
 import PlanPage from "./pages/PlanPage";
@@ -256,6 +257,11 @@ function AppRouter() {
       <Route path="/promo">
         <AuthGuard>
           <PromoPage />
+        </AuthGuard>
+      </Route>
+      <Route path="/card-news">
+        <AuthGuard>
+          <CardNewsPage />
         </AuthGuard>
       </Route>
       <Route path="/grant-review">

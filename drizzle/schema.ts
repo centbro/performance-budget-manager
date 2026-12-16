@@ -377,6 +377,14 @@ export const orgStyles = mysqlTable("org_styles", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 
+// 카드뉴스 제작기의 센터 정보·로고 (사용자당 1건). centerJson은 server/cardNews.ts의 sanitizeCenter를 거친 JSON
+export const cardNewsCenters = mysqlTable("card_news_centers", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  centerJson: mediumtext("centerJson").notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
 // 텔레그램 연결 (사용자 1명 ↔ 텔레그램 대화 1개)
 export const telegramLinks = mysqlTable("telegram_links", {
   id: int("id").autoincrement().primaryKey(),
