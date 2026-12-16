@@ -49,7 +49,13 @@ export async function deleteLeaveEmployee(userId: number, id: number) {
 export async function listLeaveRecords(userId: number) {
   const d = await db();
   const rows = await d.select().from(leaveRecords).where(eq(leaveRecords.userId, userId)).orderBy(leaveRecords.recordDate, leaveRecords.id);
-  return rows.map((r) => ({ ...r, days: Number(r.days) }));
+  return rows.map((r) => ({ ...r, days: snapEighth(Number(r.days)) }));
+}
+
+/** 1시간=0.125일. 예전에 소수 둘째 자리로 반올림돼 저장된 값(0.13·0.38·0.63·0.88)은 가장 가까운 1/8로 복원한다. */
+export function snapEighth(n: number): number {
+  const e = Math.round(n * 8) / 8;
+  return Math.abs(n - e) <= 0.0051 ? e : n;
 }
 
 export async function addLeaveRecords(

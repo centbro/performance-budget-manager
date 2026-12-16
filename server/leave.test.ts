@@ -192,3 +192,15 @@ describe("휴가 채팅 입력 파싱", () => {
     expect(items[2].days).toBe(0.375);
   });
 });
+
+describe("반올림 저장분 복원", () => {
+  it("0.13·0.38·0.63은 1/8로, 그 밖의 값은 그대로", async () => {
+    const { snapEighth } = await import("./leaveDb");
+    expect(snapEighth(0.13)).toBe(0.125);
+    expect(snapEighth(0.38)).toBe(0.375);
+    expect(snapEighth(0.63)).toBe(0.625);
+    expect(snapEighth(0.88)).toBe(0.875);
+    expect(snapEighth(0.5)).toBe(0.5);
+    expect(snapEighth(0.1)).toBe(0.1);
+  });
+});
