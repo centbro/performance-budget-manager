@@ -346,8 +346,8 @@ function Stat({ title, s, year, curYear, hint }: { title: string; s: CategorySum
         <p className="text-2xl font-bold mt-1">{fmtDays(s.remain)}<span className="ml-1 text-xs font-normal text-muted-foreground">{label}</span></p>
         <p className="text-xs text-muted-foreground mt-1">{year}년 발생 {fmtDays(sumIn("earn"))} · 사용 {fmtDays(sumIn("use"))}</p>
         {year === curYear && s.overdraft > 0 && <p className="text-xs text-red-600 mt-1">발생한 일수보다 {fmtDays(s.overdraft)} 더 사용했습니다</p>}
-        {expiredDays > 0 && <p className="text-xs text-amber-700 mt-1">만료일이 지나 쓰지 못한 {fmtDays(expiredDays)}가 있어요{expiredDate ? ` (${expiredDate} 만료)` : ""}</p>}
-        {year === curYear && s.early > 0 && <p className="text-xs text-amber-700 mt-1">발생일보다 먼저 쓴 {fmtDays(s.early)}가 있어요 (발생일 확인)</p>}
+        {expiredDays > 0 && <p className="text-xs text-amber-700 mt-1">만료일이 지나 쓰지 못한 휴가가 {fmtDays(expiredDays)} 있어요{expiredDate ? ` (${expiredDate} 만료)` : ""}</p>}
+        {year === curYear && s.early > 0 && <p className="text-xs text-amber-700 mt-1">발생일보다 먼저 쓴 휴가가 {fmtDays(s.early)} 있어요 (발생일 확인)</p>}
         {hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>}
       </CardContent>
     </Card>
