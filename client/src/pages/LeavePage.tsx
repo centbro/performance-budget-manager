@@ -365,8 +365,23 @@ const ROWS: { label: string; match: (r: LeaveRecordLike) => boolean }[] = [
 
 /** 월별 일자 표: 엑셀처럼 월마다 연차·대체보상발생·대체보상사용·장기근속·기타 줄, 1~31일 칸 */
 function MonthlyGrid({ year, records, workDays }: { year: number; records: LeaveRecordLike[]; workDays: number[] }) {
-  const inYear = records.filter((r) => r.recordDate.startsWith(String(year)));
   const work = new Set(workDays);
+  // 여러 날짜 사용(예: 5일)은 시작일에 몰아 두지 않고, 공휴일·쉬는 요일을 건너뛰며 하루씩 펼친다
+  type Cell = { date: string; days: number; rec: LeaveRecordLike };
+  const cells: Cell[] = [];
+  for (const r of records) {
+    if (r.kind !== "use" || r.days <= 1) { cells.push({ date: r.recordDate, days: r.days, rec: r }); continue; }
+    let left = r.days;
+    const d = new Date(`${r.recordDate}T00:00:00`);
+    for (let guard = 0; left > 0.0005 && guard < 400; guard++, d.setDate(d.getDate() + 1)) {
+      const ds = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      if (guard > 0 && (!work.has(d.getDay()) || holidayName(ds))) continue;
+      const t = Math.min(1, left);
+      cells.push({ date: ds, days: r3(t), rec: r });
+      left = r3(left - t);
+    }
+  }
+  const inYear = cells.filter((c) => c.date.startsWith(String(year)));
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(r3(n)));
   return (
     <div className="overflow-x-auto">
@@ -384,10 +399,10 @@ function MonthlyGrid({ year, records, workDays }: { year: number; records: Leave
             const m = mi + 1;
             const days = new Date(year, m, 0).getDate();
             return ROWS.map((row, ri) => {
-              const list = inYear.filter((r) => Number(r.recordDate.slice(5, 7)) === m && row.match(r));
-              const byDay = new Map<number, LeaveRecordLike[]>();
-              for (const r of list) { const d = Number(r.recordDate.slice(8, 10)); byDay.set(d, [...(byDay.get(d) ?? []), r]); }
-              const total = r3(list.reduce((n, r) => n + r.days, 0));
+              const list = inYear.filter((c) => Number(c.date.slice(5, 7)) === m && row.match(c.rec));
+              const byDay = new Map<number, Cell[]>();
+              for (const c of list) { const d = Number(c.date.slice(8, 10)); byDay.set(d, [...(byDay.get(d) ?? []), c]); }
+              const total = r3(list.reduce((n, c) => n + c.days, 0));
               return (
                 <tr key={`${m}-${ri}`} className={ri === ROWS.length - 1 ? "border-b-2 border-border" : "border-b border-border/40"}>
                   {ri === 0 && <td rowSpan={ROWS.length} className="sticky left-0 z-10 bg-card text-center font-medium align-middle border-r">{m}월</td>}
@@ -399,8 +414,8 @@ function MonthlyGrid({ year, records, workDays }: { year: number; records: Leave
                     const off = !work.has(new Date(year, m - 1, d).getDay());
                     const hol = holidayName(ds);
                     const cell = byDay.get(d);
-                    const sum = cell ? r3(cell.reduce((n, r) => n + r.days, 0)) : 0;
-                    const tip = cell ? cell.map((r) => `${CATEGORY_LABEL[r.category]} ${fmt(r.days)}일${r.reason ? ` · ${r.reason}` : ""}`).join("\n") : hol ?? "";
+                    const sum = cell ? r3(cell.reduce((n, c) => n + c.days, 0)) : 0;
+                    const tip = cell ? cell.map((c) => `${CATEGORY_LABEL[c.rec.category]} ${fmt(c.days)}일${c.rec.reason ? ` · ${c.rec.reason}` : ""}`).join("\n") : hol ?? "";
                     return (
                       <td key={d} title={tip} className={`text-center px-0 py-1 ${hol ? "bg-red-50" : off ? "bg-muted/60" : ""} ${cell ? (row.label === "대체보상발생" ? "bg-green-100 font-semibold text-green-800" : "bg-primary/15 font-semibold text-foreground") : ""}`}>
                         {cell ? fmt(sum) : ""}
