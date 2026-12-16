@@ -388,8 +388,8 @@ function MonthlyGrid({ year, records, workDays }: { year: number; records: Leave
       <table className="text-xs border-collapse min-w-full">
         <thead>
           <tr className="text-muted-foreground">
-            <th className="sticky left-0 z-10 bg-card w-9 px-1 py-1.5 font-normal border-b">월</th>
-            <th className="sticky left-9 z-10 bg-card px-2 py-1.5 font-normal text-left border-b whitespace-nowrap">구분</th>
+            <th style={{ left: 0, width: 40, minWidth: 40, maxWidth: 40 }} className="sticky z-10 bg-card px-1 py-1.5 font-normal border-b">월</th>
+            <th style={{ left: 40, width: 100, minWidth: 100, maxWidth: 100 }} className="sticky z-10 bg-card px-2 py-1.5 font-normal text-left border-b whitespace-nowrap">구분</th>
             {Array.from({ length: 31 }, (_, i) => <th key={i} className="w-7 min-w-7 px-0 py-1.5 font-normal border-b">{i + 1}</th>)}
             <th className="px-2 py-1.5 font-normal border-b whitespace-nowrap">합계</th>
           </tr>
@@ -405,8 +405,8 @@ function MonthlyGrid({ year, records, workDays }: { year: number; records: Leave
               const total = r3(list.reduce((n, c) => n + c.days, 0));
               return (
                 <tr key={`${m}-${ri}`} className={ri === ROWS.length - 1 ? "border-b-2 border-border" : "border-b border-border/40"}>
-                  {ri === 0 && <td rowSpan={ROWS.length} className="sticky left-0 z-10 bg-card text-center font-medium align-middle border-r">{m}월</td>}
-                  <td className="sticky left-9 z-10 bg-card px-2 py-1 whitespace-nowrap text-muted-foreground">{row.label}</td>
+                  {ri === 0 && <td rowSpan={ROWS.length} style={{ left: 0, width: 40, minWidth: 40, maxWidth: 40 }} className="sticky z-10 bg-card text-center font-medium align-middle border-r">{m}월</td>}
+                  <td style={{ left: 40, width: 100, minWidth: 100, maxWidth: 100 }} className="sticky z-10 bg-card px-2 py-1 whitespace-nowrap text-muted-foreground">{row.label}</td>
                   {Array.from({ length: 31 }, (_, di) => {
                     const d = di + 1;
                     if (d > days) return <td key={d} className="bg-muted" />;
