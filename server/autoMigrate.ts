@@ -121,7 +121,14 @@ CREATE TABLE IF NOT EXISTS \`evaluations\` (
   \`id\` int AUTO_INCREMENT NOT NULL,
   \`projectId\` int NOT NULL,
   \`userId\` int NOT NULL,
-  \`content\` text NOT NULL,
+  \`year\` int NOT NULL DEFAULT 0,
+  \`period\` varchar(20) NOT NULL DEFAULT '',
+  \`periodLabel\` varchar(50) NOT NULL DEFAULT '',
+  \`title\` varchar(300) NOT NULL DEFAULT '',
+  \`contentActivity\` text,
+  \`contentOutcome\` text,
+  \`contentPerformance\` text,
+  \`contentSelfEval\` text,
   \`createdAt\` timestamp NOT NULL DEFAULT (now()),
   \`updatedAt\` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (\`id\`)
@@ -506,6 +513,16 @@ export async function autoCreateTables() {
     // 기존 DB에 컬럼 추가(이미 있으면 무시)
     for (const col of [
       "ALTER TABLE aggregate_records ADD COLUMN unknown int NOT NULL DEFAULT 0",
+      // 예전 자동 생성 평가서 표(content 한 칸짜리)를 현재 구조로 맞춘다
+      "ALTER TABLE evaluations ADD COLUMN year int NOT NULL DEFAULT 0",
+      "ALTER TABLE evaluations ADD COLUMN period varchar(20) NOT NULL DEFAULT ''",
+      "ALTER TABLE evaluations ADD COLUMN periodLabel varchar(50) NOT NULL DEFAULT ''",
+      "ALTER TABLE evaluations ADD COLUMN title varchar(300) NOT NULL DEFAULT ''",
+      "ALTER TABLE evaluations ADD COLUMN contentActivity text NULL",
+      "ALTER TABLE evaluations ADD COLUMN contentOutcome text NULL",
+      "ALTER TABLE evaluations ADD COLUMN contentPerformance text NULL",
+      "ALTER TABLE evaluations ADD COLUMN contentSelfEval text NULL",
+      "ALTER TABLE evaluations MODIFY COLUMN content text NULL",
       "ALTER TABLE leave_records ADD COLUMN scheduleId int NULL",
       "ALTER TABLE leave_records MODIFY COLUMN days decimal(6,3) NOT NULL",
       "ALTER TABLE participants ADD COLUMN nationality varchar(100) NULL",
