@@ -883,6 +883,16 @@ export async function getProjectEvalData(parentId: number, userId: number, year:
   const allRecordIds = allRecords.map((r) => r.id);
   const allRps = allRecordIds.length > 0 ? await getRecordParticipants(allRecordIds) : [];
 
+  // 명단 없이 숫자만 입력한 실적(사업보고회 등)도 평가서에 반영한다
+  let aggRows: (typeof aggregateRecords.$inferSelect)[] = [];
+  if (subIds.length > 0) {
+    aggRows = await db
+      .select()
+      .from(aggregateRecords)
+      .where(and(eq(aggregateRecords.userId, userId), inArray(aggregateRecords.projectId, subIds), sql`YEAR(${aggregateRecords.recordDate}) = ${year}`))
+      .orderBy(aggregateRecords.recordDate);
+  }
+
   // 세부 사업별 집계
   const subStats: Record<number, { totalCount: number; extendedPeople: number; uniqueParticipants: Set<number>; malePeople: Set<number>; femalePeople: Set<number> }> = {};
   for (const sub of subList) {
@@ -967,6 +977,17 @@ export async function getProjectEvalData(parentId: number, userId: number, year:
           remaining: Number(budget.totalBudget) - totalSpent,
         }
       : null,
+    aggregates: aggRows.map((a) => ({
+      projectId: a.projectId,
+      date: typeof a.recordDate === "string" ? a.recordDate : (a.recordDate as Date).toISOString().slice(0, 10),
+      count: a.count,
+      male: a.male,
+      female: a.female,
+      unknown: a.unknown,
+      // 연인원을 비워 두면 입력한 인원 그대로(1회 기준)로 본다
+      extended: a.extended > 0 ? a.extended : a.male + a.female + a.unknown,
+      note: a.note ?? "",
+    })),
     planFiles: planFiles.map((f) => ({ id: f.id, fileName: f.fileName, fileUrl: f.fileUrl, fileKey: f.fileKey })),
   };
 }

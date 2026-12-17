@@ -1027,7 +1027,16 @@ const evaluationRouter = router({
         input.customEndMonth,
       );
       const filteredRecords = evalData.records.filter((record) => months.includes(parseInt(record.date.slice(5, 7), 10)));
+      const filteredAgg = evalData.aggregates.filter((a) => months.includes(parseInt(a.date.slice(5, 7), 10)));
       const monthMap = new Map<number, { records: number; count: number; participants: number }>();
+      for (const a of filteredAgg) {
+        const month = parseInt(a.date.slice(5, 7), 10);
+        const current = monthMap.get(month) ?? { records: 0, count: 0, participants: 0 };
+        current.records += 1;
+        current.count += a.count;
+        current.participants += a.extended;
+        monthMap.set(month, current);
+      }
       for (const record of filteredRecords) {
         const month = parseInt(record.date.slice(5, 7), 10);
         const current = monthMap.get(month) ?? { records: 0, count: 0, participants: 0 };
@@ -1039,9 +1048,9 @@ const evaluationRouter = router({
 
       return {
         periodLabel,
-        recordCount: filteredRecords.length,
-        totalCount: filteredRecords.reduce((sum, record) => sum + record.count, 0),
-        totalParticipants: filteredRecords.reduce((sum, record) => sum + record.participantCount * record.count, 0),
+        recordCount: filteredRecords.length + filteredAgg.length,
+        totalCount: filteredRecords.reduce((sum, record) => sum + record.count, 0) + filteredAgg.reduce((sum, a) => sum + a.count, 0),
+        totalParticipants: filteredRecords.reduce((sum, record) => sum + record.participantCount * record.count, 0) + filteredAgg.reduce((sum, a) => sum + a.extended, 0),
         months: months.map((month) => ({
           month,
           ...(monthMap.get(month) ?? { records: 0, count: 0, participants: 0 }),
@@ -1089,10 +1098,13 @@ const evaluationRouter = router({
         return months.includes(month);
       });
 
+      // 명단 없이 숫자만 입력한 실적(사업보고회 등)
+      const filteredAgg = evalData.aggregates.filter((a) => months.includes(parseInt(a.date.slice(5, 7), 10)));
+
       // 기간 내 세부 사업별 집계 (records 기준으로 재집계)
-      const periodTotalCount = filteredRecords.reduce((sum, r) => sum + r.count, 0);
+      const periodTotalCount = filteredRecords.reduce((sum, r) => sum + r.count, 0) + filteredAgg.reduce((sum, a) => sum + a.count, 0);
       // 연인원: 참여자 수 × record.count (횟수) 합산 - 대시보드/통계와 동일한 방식
-      const periodTotalParticipants = filteredRecords.reduce((sum, r) => sum + r.participantCount * r.count, 0);
+      const periodTotalParticipants = filteredRecords.reduce((sum, r) => sum + r.participantCount * r.count, 0) + filteredAgg.reduce((sum, a) => sum + a.extended, 0);
 
       // 분기/기간별 세부 사업 수치 재집계 (연간 누적 대신 해당 기간만)
       // projectId 기준으로 세부 사업 수치 재집계
@@ -1141,11 +1153,18 @@ const evaluationRouter = router({
       const subDetailSummary = evalData.subList
         .map((s) => {
           const ps = periodSubStatsById[s.id];
-          const periodActualPeople = ps ? ps.uniqueParticipants.size : 0;
-          const periodActualExtended = ps ? ps.extendedPeople : 0;
-          const periodActualCount = ps ? ps.totalCount : 0;
-          const periodMale = ps ? ps.malePeople.size : 0;
-          const periodFemale = ps ? ps.femalePeople.size : 0;
+          const periodActualPeople = (ps ? ps.uniqueParticipants.size : 0);
+          const periodActualExtended = (ps ? ps.extendedPeople : 0);
+          const periodActualCount = (ps ? ps.totalCount : 0);
+          const subAgg = filteredAgg.filter((a) => a.projectId === s.id);
+          const aggPeople = subAgg.reduce((n, a) => n + a.male + a.female + a.unknown, 0);
+          const aggMale = subAgg.reduce((n, a) => n + a.male, 0);
+          const aggFemale = subAgg.reduce((n, a) => n + a.female, 0);
+          const aggUnknown = subAgg.reduce((n, a) => n + a.unknown, 0);
+          const aggExtended = subAgg.reduce((n, a) => n + a.extended, 0);
+          const aggCount = subAgg.reduce((n, a) => n + a.count, 0);
+          const periodMale = (ps ? ps.malePeople.size : 0) + aggMale;
+          const periodFemale = (ps ? ps.femalePeople.size : 0) + aggFemale;
 
           // 해당 세부 사업의 기간 내 레코드를 월별로 집계
           const subRecords = filteredRecords.filter((r) => r.projectId === s.id);
@@ -1157,6 +1176,13 @@ const evaluationRouter = router({
             subMonthMap[month].participants += r.participantCount * r.count;
             if (r.note) subMonthMap[month].notes.push(r.note);
           }
+          for (const a of subAgg) {
+            const month = parseInt(a.date.slice(5, 7), 10);
+            if (!subMonthMap[month]) subMonthMap[month] = { count: 0, participants: 0, notes: [] };
+            subMonthMap[month].count += a.count;
+            subMonthMap[month].participants += a.extended;
+            if (a.note) subMonthMap[month].notes.push(a.note);
+          }
           const monthDetail = Object.entries(subMonthMap)
             .sort(([a], [b]) => Number(a) - Number(b))
             .map(([month, stat]) => {
@@ -1166,7 +1192,7 @@ const evaluationRouter = router({
             .join("\n");
 
           const header = `  [${s.name}]`;
-          const stats = `    계획 실인원 ${s.plannedPeople}명 → ${periodLabel} 실적: 실인원 ${periodActualPeople}명, 연인원 ${periodActualExtended}명, 횟수 ${periodActualCount}회 (남 ${periodMale}명, 여 ${periodFemale}명)`;
+          const stats = `    계획 실인원 ${s.plannedPeople}명 → ${periodLabel} 실적: 실인원 ${periodActualPeople + aggPeople}명, 연인원 ${periodActualExtended + aggExtended}명, 횟수 ${periodActualCount + aggCount}회 (남 ${periodMale}명, 여 ${periodFemale}명${aggUnknown > 0 ? `, 성별 미구분 ${aggUnknown}명` : ""})`;
           const detail = monthDetail ? `    월별 진행:\n${monthDetail}` : `    해당 기간 실적 없음`;
           return `${header}\n${stats}\n${detail}`;
         })
