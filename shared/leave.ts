@@ -267,6 +267,7 @@ export function leaveScheduleTitle(name: string, category: LeaveCategory, days: 
     : category === "replace" || category === "comp" ? "대체휴무"
     : category === "longterm" ? "장기근속휴가"
     : reason && /병가|출산/.test(reason) ? reason.slice(0, 20) : "기타휴가";
-  const amount = days === 0.5 ? "반차" : Number.isInteger(days) ? "" : fmtDays(days);
+  const hours = Math.round(days * 8 * 1000) / 1000; // 1시간 = 0.125일
+  const amount = days === 0.5 ? "반차" : Number.isInteger(days) ? "" : days < 1 && Number.isInteger(hours) ? `${hours}시간` : fmtDays(days);
   return [name, label, amount].filter(Boolean).join(" ").slice(0, 200);
 }

@@ -81,7 +81,9 @@ function UseDialog({ open, emp, mainCat, onClose }: { open: boolean; emp: Emp; m
   const [category, setCategory] = useState<LeaveCategory>(mainCat);
   const [start, setStart] = useState(todayStr());
   const [end, setEnd] = useState("");
-  const [half, setHalf] = useState(false);
+  const [unit, setUnit] = useState<"day" | "half" | "hour">("day");
+  const [hours, setHours] = useState("1");
+  const half = unit !== "day"; // 하루 안에서 끝나는 사용(반차·시간)
   const [reason, setReason] = useState("");
   const range = end && end > start ? end : start;
   const plan = useMemo(() => workingSegments(start, range, workDays), [start, range, workDays]);
@@ -92,8 +94,12 @@ function UseDialog({ open, emp, mainCat, onClose }: { open: boolean; emp: Emp; m
   const submit = () => {
     if (!start) return;
     if (plan.workdays === 0) return toast.error("선택한 기간이 모두 쉬는 날입니다.");
-    const rows = half
+    const h = Number(hours);
+    if (unit === "hour" && !(h > 0 && h <= 8)) return toast.error("시간은 0보다 크고 8 이하로 넣어 주세요. (8시간 = 1일)");
+    const rows = unit === "half"
       ? [{ kind: "use" as const, category, recordDate: start, days: 0.5, reason: reason || "반차", expireDate: null }]
+      : unit === "hour"
+      ? [{ kind: "use" as const, category, recordDate: start, days: Math.round((h / 8) * 1000) / 1000, reason: reason || `${h}시간`, expireDate: null }]
       : plan.segments.map((s) => ({
           kind: "use" as const, category, recordDate: s.start, endDate: s.end, days: s.days,
           reason: [reason, s.end !== s.start ? `${s.start.slice(5)}~${s.end.slice(5)}` : ""].filter(Boolean).join(" · "),
@@ -118,7 +124,21 @@ function UseDialog({ open, emp, mainCat, onClose }: { open: boolean; emp: Emp; m
               <option value="other">기타휴가</option>
             </select>
           </div>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} />반차(0.5일)</label>
+          <div>
+            <Label>사용 단위</Label>
+            <select className={sel} value={unit} onChange={(e) => setUnit(e.target.value as "day" | "half" | "hour")}>
+              <option value="day">일 단위 (기간)</option>
+              <option value="half">반차 (0.5일)</option>
+              <option value="hour">시간 단위 (1시간 = 0.125일)</option>
+            </select>
+          </div>
+          {unit === "hour" && (
+            <div>
+              <Label>사용 시간</Label>
+              <Input type="number" min={0.5} max={8} step={0.5} value={hours} onChange={(e) => setHours(e.target.value)} />
+              <p className="text-xs text-muted-foreground mt-1">= {Math.round((Number(hours) / 8) * 1000) / 1000 || 0}일 차감</p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div><Label>{half ? "사용일" : "시작일"}</Label><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></div>
             {!half && <div><Label>종료일 (하루면 비움)</Label><Input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></div>}

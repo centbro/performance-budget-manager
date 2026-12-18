@@ -139,7 +139,7 @@ describe("스케줄 연동 제목", () => {
   it("제목 만들기", () => {
     expect(leaveScheduleTitle("박선근", "annual", 1, "")).toBe("박선근 연차");
     expect(leaveScheduleTitle("박선근", "annual", 0.5, "")).toBe("박선근 연차 반차");
-    expect(leaveScheduleTitle("박선근", "annual", 0.625, "")).toBe("박선근 연차 0.625일");
+    expect(leaveScheduleTitle("박선근", "annual", 0.625, "")).toBe("박선근 연차 5시간");
     expect(leaveScheduleTitle("박선근", "replace", 1, "")).toBe("박선근 대체휴무");
     expect(leaveScheduleTitle("박선근", "other", 1, "병가")).toBe("박선근 병가");
     expect(leaveScheduleTitle("박선근", "other", 1, "자녀 방학")).toBe("박선근 기타휴가");
@@ -202,5 +202,12 @@ describe("반올림 저장분 복원", () => {
     expect(snapEighth(0.88)).toBe(0.875);
     expect(snapEighth(0.5)).toBe(0.5);
     expect(snapEighth(0.1)).toBe(0.1);
+  });
+});
+
+describe("시간 단위 스케줄 제목", () => {
+  it("0.375일은 3시간으로 표시", () => {
+    expect(leaveScheduleTitle("박선근", "annual", 0.375, "")).toBe("박선근 연차 3시간");
+    expect(leaveScheduleTitle("박선근", "annual", 0.5, "")).toBe("박선근 연차 반차");
   });
 });
