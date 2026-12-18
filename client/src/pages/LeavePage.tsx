@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { looksLikeUseList, parseLeaveGrid, parseLeaveUseList } from "@shared/leaveImport";
 import { Textarea } from "@/components/ui/textarea";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { DEFAULT_WORK_DAYS } from "@shared/workDays";
 import { holidayName, workingSegments, hasHolidayData } from "@shared/holidays";
 import {
@@ -384,10 +385,10 @@ const ROWS: { label: string; match: (r: LeaveRecordLike) => boolean }[] = [
 ];
 
 /** 월별 일자 표: 엑셀처럼 월마다 연차·대체보상발생·대체보상사용·장기근속·기타 줄, 1~31일 칸 */
-function MonthlyGrid({ year, records, workDays }: { year: number; records: LeaveRecordLike[]; workDays: number[] }) {
+type Cell = { date: string; days: number; rec: LeaveRecordLike };
+/** 여러 날짜 사용(예: 5일)은 시작일에 몰아 두지 않고, 공휴일·쉬는 요일을 건너뛰며 하루씩 펼친다 */
+function expandUseCells(records: LeaveRecordLike[], workDays: number[]): Cell[] {
   const work = new Set(workDays);
-  // 여러 날짜 사용(예: 5일)은 시작일에 몰아 두지 않고, 공휴일·쉬는 요일을 건너뛰며 하루씩 펼친다
-  type Cell = { date: string; days: number; rec: LeaveRecordLike };
   const cells: Cell[] = [];
   for (const r of records) {
     if (r.kind !== "use" || r.days <= 1) { cells.push({ date: r.recordDate, days: r.days, rec: r }); continue; }
@@ -401,6 +402,48 @@ function MonthlyGrid({ year, records, workDays }: { year: number; records: Leave
       left = r3(left - t);
     }
   }
+  return cells;
+}
+
+const CHART_SERIES = [
+  { key: "main", label: "연차", color: "#3b82f6", match: (c: LeaveCategory) => c === "annual" || c === "monthly" },
+  { key: "replace", label: "대체·보상", color: "#10b981", match: (c: LeaveCategory) => c === "replace" || c === "comp" },
+  { key: "longterm", label: "장기근속", color: "#f59e0b", match: (c: LeaveCategory) => c === "longterm" },
+  { key: "other", label: "기타", color: "#a855f7", match: (c: LeaveCategory) => c === "other" },
+];
+
+/** 월별 사용 일수를 휴가 종류별로 쌓은 막대그래프 */
+function MonthlyChart({ year, records, workDays }: { year: number; records: LeaveRecordLike[]; workDays: number[] }) {
+  const data = Array.from({ length: 12 }, (_, i) => ({ name: `${i + 1}월`, main: 0, replace: 0, longterm: 0, other: 0 } as Record<string, number | string>));
+  for (const c of expandUseCells(records.filter((r) => r.kind === "use"), workDays)) {
+    if (!c.date.startsWith(String(year))) continue;
+    const row = data[Number(c.date.slice(5, 7)) - 1];
+    const ser = CHART_SERIES.find((x) => x.match(c.rec.category));
+    if (ser) row[ser.key] = r3(Number(row[ser.key]) + c.days);
+  }
+  const total = r3(data.reduce((n, d) => n + CHART_SERIES.reduce((m, x) => m + Number(d[x.key]), 0), 0));
+  return (
+    <div className="px-2 py-4">
+      <p className="text-xs text-muted-foreground px-2 mb-2">{year}년 사용 합계 {fmtDays(total)} · 막대에 마우스를 올리면 일수가 보입니다</p>
+      <div style={{ width: "100%", height: 260 }}>
+        <ResponsiveContainer>
+          <BarChart data={data} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+            <YAxis tick={{ fontSize: 12 }} allowDecimals />
+            <Tooltip formatter={(v: number, n: string) => [`${r3(v)}일`, n]} />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
+            {CHART_SERIES.map((x) => <Bar key={x.key} dataKey={x.key} name={x.label} stackId="u" fill={x.color} />)}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function MonthlyGrid({ year, records, workDays }: { year: number; records: LeaveRecordLike[]; workDays: number[] }) {
+  const work = new Set(workDays);
+  const cells = expandUseCells(records, workDays);
   const inYear = cells.filter((c) => c.date.startsWith(String(year)));
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(r3(n)));
   return (
@@ -483,6 +526,7 @@ export default function LeavePage() {
   const [occurDlg, setOccurDlg] = useState(false);
   const [importDlg, setImportDlg] = useState(false);
   const [chatDlg, setChatDlg] = useState(false);
+  const [view, setView] = useState<"table" | "chart">("table");
   const today = todayStr();
 
   const sel_ = employees.find((e) => e.id === selId) ?? employees[0] ?? null;
@@ -606,9 +650,17 @@ export default function LeavePage() {
                 <CardContent className="p-0">
                   <div className="px-4 py-2.5 border-b text-sm font-medium flex items-center justify-between">
                     <span>{year}년 월별 사용 내역</span>
-                    <span className="text-xs font-normal text-muted-foreground">칸에 마우스를 올리면 사유가 보입니다 · 회색=쉬는 요일, 붉은색=공휴일</span>
+                    <div className="flex items-center gap-3">
+                      {view === "table" && <span className="text-xs font-normal text-muted-foreground hidden md:inline">칸에 마우스를 올리면 사유 · 회색=쉬는 요일, 붉은색=공휴일</span>}
+                      <div className="inline-flex rounded-md border overflow-hidden text-xs font-normal">
+                        <button className={`px-2.5 py-1 ${view === "table" ? "bg-primary text-primary-foreground" : ""}`} onClick={() => setView("table")}>표</button>
+                        <button className={`px-2.5 py-1 ${view === "chart" ? "bg-primary text-primary-foreground" : ""}`} onClick={() => setView("chart")}>그래프</button>
+                      </div>
+                    </div>
                   </div>
-                  <MonthlyGrid year={year} records={empRecords} workDays={workDays} />
+                  {view === "table"
+                    ? <MonthlyGrid year={year} records={empRecords} workDays={workDays} />
+                    : <MonthlyChart year={year} records={empRecords} workDays={workDays} />}
                 </CardContent>
               </Card>
               <RecordList year={year} records={empRecords} onDelete={(id) => delRec.mutate({ id })} />
